@@ -22,10 +22,11 @@ Build a clean, modular Solana token research and autonomous paper-trading agent 
 - [x] Windows launcher and one-cycle/status CLI.
 - [x] Unit tests for scoring, risk gates, data validation, persistence/restart, outage handling, and same-cycle re-entry prevention.
 - [x] GitHub Actions unit tests pass on Python 3.11 and 3.12: 13 tests each, at commit ce6acf9d033b1cdf4e9bd2eec2b019e55bc54792.
-- [ ] Run a clean Windows setup and local tests on the user's PC.
+- [x] User reports clean Windows setup and automated tests are working (local test output was not independently observed by the assistant).
 - [ ] Run the first one-cycle paper smoke test and inspect output/state.
 - [ ] Verify live market-data endpoint behavior and rate limits from the user's network.
-- [ ] Add stronger request pacing/cache/backoff and stale-data detection.
+- [x] Add bounded request pacing, successful-response TTL cache, and retry/backoff for transient transport, rate-limit, and server errors.
+- [ ] Add explicit stale-data visibility, pair-age validation, and richer malformed-field diagnostics.
 - [ ] Add historical/replay testing and richer reporting.
 - [ ] Add optional dashboard only after core engine is stable.
 - [ ] Consider real execution only after explicit approval, threat modeling, and independent security review.
@@ -48,11 +49,15 @@ Build a clean, modular Solana token research and autonomous paper-trading agent 
 - Unit tests requiring no internet.
 - Acceptance so far: 13 tests pass in GitHub Actions on Python 3.11 and 3.12. Still required: local Windows clean setup, one-shot smoke test, and live endpoint check.
 
-### Phase 2 — Market-data quality
-- Validate pair age, liquidity, volume, price, buy/sell counts, mint/pair identifiers.
-- Add request pacing, cache, retry/backoff for transient failures, and clear stale-data handling.
-- Add provider abstraction so data sources can be swapped.
-- Acceptance: fixtures cover missing fields, malformed payloads, HTTP errors, empty results, duplicates, non-Solana pairs.
+### Phase 2 — Market-data quality — IN PROGRESS
+- [x] Add configurable request pacing (default minimum 0.25 seconds between network requests).
+- [x] Add a process-local successful-response cache with a 15-second default TTL.
+- [x] Add bounded exponential backoff (2 retries by default) for transient transport errors, HTTP 429, and HTTP 5xx; do not retry ordinary HTTP 4xx responses.
+- [x] Add unit tests for transient retry, cache reuse, and non-retryable HTTP 400 responses.
+- [ ] Validate pair age, liquidity, volume, price, buy/sell counts, mint/pair identifiers more strictly.
+- [ ] Make data freshness visible in engine results and detect stale quotes.
+- [ ] Add provider abstraction so data sources can be swapped.
+- Acceptance: fixtures cover missing fields, malformed payloads, HTTP errors, empty results, duplicates, non-Solana pairs; freshness and age boundaries have explicit tests.
 
 ### Phase 3 — Simulation realism
 - Model entry/exit fees and configurable slippage; clearly label estimates.
@@ -101,10 +106,10 @@ Build a clean, modular Solana token research and autonomous paper-trading agent 
 
 ## Handoff template (update at each milestone)
 - Date:
-- Current phase:
-- Files changed:
-- Tests run and exact results:
-- Manual checks still needed:
-- Known bugs/risks:
-- Next 3 actions:
-- Last commit:
+- Current phase: Phase 2 market-data quality in progress.
+- Files changed: `market_data.py`, `config.py`, `engine.py`, `tests/test_market_data.py`, `.env.example`, `docs/OPERATIONS.md`.
+- Tests run and exact results: GitHub Actions is triggered on each commit; verify the latest run before claiming the current suite passes. New tests cover transient retry, cache reuse, and no retry on HTTP 400.
+- Manual checks still needed: one-cycle Windows smoke test; real endpoint behavior from user's network.
+- Known bugs/risks: data freshness is not yet surfaced to the engine; heuristic strategy remains unproven.
+- Next 3 actions: add freshness metadata and pair-age gates; improve ledger accounting invariants; start deterministic replay/backtest module.
+- Last commit: updated automatically in the latest milestone notes.

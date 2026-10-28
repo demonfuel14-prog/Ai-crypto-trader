@@ -86,7 +86,7 @@ class TradingEngine:
         try:
             held_addresses = list(self.trader.positions)
             if isinstance(self.client, DexScreenerClient):
-                markets = self.client.fetch_markets(extra_addresses=held_addresses)
+                markets = self.client.fetch_markets(max_tokens=self.settings.max_discovery_tokens, extra_addresses=held_addresses)
             else:
                 markets = self.client.fetch_markets()
         except MarketDataError as exc:
@@ -96,7 +96,8 @@ class TradingEngine:
                 scan_status="failed", markets=0, entries=0, exits=0, error=str(exc),
                 last_scan_at=observed_at,
                 data_freshness="No valid quotes returned; upstream freshness unavailable",
-                diagnostics=getattr(self.client, "last_diagnostics", {}))
+                diagnostics=getattr(self.client, "last_diagnostics", {}), scanner_candidates=[],
+                scanner_candidates_total=0, eligible_candidates=0)
             return result
 
         try:
@@ -130,17 +131,59 @@ class TradingEngine:
         security_rejected = 0
         security_unavailable = 0
         ranked = []
+        scanner_candidates = []
+        now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
         for market in markets:
-            if market.address in exited_this_cycle:
-                continue
             analysis = analyze_market(
                 market, self.settings.min_liquidity_usd, self.settings.min_volume_24h_usd,
                 self.brain.active_min_score, self.settings.min_pair_age_minutes,
+                now_ms=now_ms,
             )
+            age_minutes = None
+            if market.pair_created_at_ms is not None:
+                age_minutes = round((now_ms - market.pair_created_at_ms) / 60000, 1)
+            scanner_candidates.append({
+                "address": market.address, "pair_address": market.pair_address,
+                "symbol": market.symbol, "name": market.name, "price_usd": market.price_usd,
+                "liquidity_usd": market.liquidity_usd, "volume_24h_usd": market.volume_24h_usd,
+                "volume_5m_usd": market.volume_5m_usd, "volume_1h_usd": market.volume_1h_usd,
+                "price_change_5m_pct": market.price_change_5m_pct,
+                "price_change_1h_pct": market.price_change_1h_pct,
+                "pair_created_at_ms": market.pair_created_at_ms, "age_minutes": age_minutes,
+                "score": analysis.score, "eligible": analysis.eligible,
+                "reasons": list(analysis.reasons),
+                "decision": "ELIGIBLE" if analysis.eligible else "FILTERED",
+            })
             if analysis.eligible:
                 ranked.append((analysis.score, market, analysis.reasons))
         ranked.sort(key=lambda item: item[0], reverse=True)
+        scanner_candidates.sort(key=lambda item: (item["eligible"], item["score"], item["liquidity_usd"]), reverse=True)
+
+        # A stop-lossed token is not immediately bought again just because its next
+        # scan still scores well. Use persisted sell records so cooldown survives restart.
+        cooldown_seconds = self.settings.reentry_cooldown_minutes * 60
+        recent_sell_times = {}
+        for trade in reversed(self.trader.state.get("trades", [])):
+            if not isinstance(trade, dict) or trade.get("side") != "sell":
+                continue
+            address = trade.get("address")
+            if not isinstance(address, str) or address in recent_sell_times:
+                continue
+            try:
+                stamp = datetime.fromisoformat(str(trade.get("timestamp", "")).replace("Z", "+00:00"))
+                if stamp.tzinfo is None:
+                    stamp = stamp.replace(tzinfo=timezone.utc)
+                recent_sell_times[address] = stamp
+            except (TypeError, ValueError):
+                continue
+        now = datetime.now(timezone.utc)
         for score, market, reasons in ranked:
+            last_exit = recent_sell_times.get(market.address)
+            if last_exit is not None and (now - last_exit).total_seconds() < cooldown_seconds:
+                log.info("PAPER SKIP %s: re-entry cooldown active", market.symbol)
+                continue
+            if market.address in exited_this_cycle:
+                continue
             if (self.settings.max_open_positions > 0
                     and len(self.trader.positions) >= self.settings.max_open_positions):
                 break

@@ -2,7 +2,7 @@
 
 Last updated: 2026-10-28
 Project: demonfuel14-prog/Ai-crypto-trader
-Status: Phase 1 foundation implemented; Phase 2 request resilience implemented; latest GitHub Actions run passes on Python 3.11 and 3.12 (16 tests per version). Windows smoke test still required.
+Status: Phase 1 foundation implemented; Phase 2 request resilience and configurable pair-age screening implemented; paper-ledger integrity checks added. GitHub Actions run 40628868784 passes 26 tests on Python 3.11 and 3.12. Windows smoke test still required.
 
 ## Mission
 Build a clean, modular Solana token research and autonomous paper-trading agent inspired by the autonomous operating loop in the user's video. It should discover markets, validate data, score opportunities, apply risk controls, simulate entries/exits, persist state, and produce auditable logs. It runs on the user's Windows PC while it is on; always-on hosting is not a requirement.
@@ -54,16 +54,21 @@ Build a clean, modular Solana token research and autonomous paper-trading agent 
 - [x] Add a process-local successful-response cache with a 15-second default TTL.
 - [x] Add bounded exponential backoff (2 retries by default) for transient transport errors, HTTP 429, and HTTP 5xx; do not retry ordinary HTTP 4xx responses.
 - [x] Add unit tests for transient retry, cache reuse, and non-retryable HTTP 400 responses.
-- [ ] Validate pair age, liquidity, volume, price, buy/sell counts, mint/pair identifiers more strictly.
-- [ ] Make data freshness visible in engine results and detect stale quotes.
+- [x] Add optional minimum pair-age filter and reject future-dated pair timestamps; minimum age defaults to 0 to avoid filtering new tokens unless configured.
+- [ ] Validate liquidity, volume, price, buy/sell counts, mint/pair identifiers more strictly.
+- [ ] Make source-data freshness visible in engine results and detect stale quotes; current local cache TTL only bounds this process's cache age, not the provider's upstream timestamp.
 - [ ] Add provider abstraction so data sources can be swapped.
 - Acceptance: fixtures cover missing fields, malformed payloads, HTTP errors, empty results, duplicates, non-Solana pairs; freshness and age boundaries have explicit tests.
 
-### Phase 3 — Simulation realism
-- Model entry/exit fees and configurable slippage; clearly label estimates.
-- Make exits evaluate on each cycle; guard against duplicate entries and impossible balances.
-- Add reconciliation and ledger invariants.
-- Acceptance: accounting tests cover partial/complete exits, restart, stop-loss, take-profit, daily loss limits, and zero/negative values.
+### Phase 3 — Simulation realism — IN PROGRESS
+- [x] Model entry/exit fees and configurable slippage; clearly label estimates.
+- [x] Evaluate exits on each cycle and prevent duplicate same-cycle re-entry.
+- [x] Validate persisted state for finite numeric values, expected position/trade schemas, and accounting consistency at startup.
+- [x] Check the invariant: cash + open-position cost basis equals starting balance + realized PnL, within a small rounding tolerance.
+- [x] Reject non-finite order amounts/prices and impossible slippage settings; JSON state writes disallow NaN/Infinity.
+- [ ] Add partial-exit support only with explicit cost-basis allocation tests; it is not currently implemented.
+- [ ] Expand ledger reconciliation and test recovery from interrupted writes.
+- Acceptance: accounting tests cover complete exits, restart, stop-loss, take-profit, daily loss limits, and invalid/non-finite values; partial exits remain future work.
 
 ### Phase 4 — Strategy evaluation
 - Add replay/backtesting with timestamped data and no look-ahead.
@@ -106,10 +111,10 @@ Build a clean, modular Solana token research and autonomous paper-trading agent 
 
 ## Handoff template (update at each milestone)
 - Date:
-- Current phase: Phase 2 market-data quality in progress.
-- Files changed: `market_data.py`, `config.py`, `engine.py`, `tests/test_market_data.py`, `.env.example`, `docs/OPERATIONS.md`.
-- Tests run and exact results: GitHub Actions run 40628568146 passed on Python 3.11 and 3.12, 16 tests per version. New tests cover transient retry, cache reuse, and no retry on HTTP 400. Earlier intermediate commits had a syntax error in engine wiring; it was fixed and the latest run is green.
+- Current phase: Phase 2 market-data quality in progress; Phase 3 ledger hardening started.
+- Files changed: `market_data.py`, `config.py`, `engine.py`, `strategy.py`, `paper_trader.py`, `tests/test_market_data.py`, `tests/test_strategy_risk.py`, `tests/test_paper_trader.py`, `tests/test_config.py`, `.env.example`, `README.md`, `docs/OPERATIONS.md`.
+- Tests run and exact results: GitHub Actions run 40628868784 passed on Python 3.11 and 3.12, 26 tests per version. Coverage includes transient retry, cache reuse, non-retryable HTTP 400, pair-age filtering, future timestamps, invalid ledger state, accounting mismatch, and non-finite order/config values. Earlier intermediate commits had a syntax error in engine wiring; it was fixed and CI is green.
 - Manual checks still needed: one-cycle Windows smoke test; real endpoint behavior from user's network.
-- Known bugs/risks: data freshness is not yet surfaced to the engine; heuristic strategy remains unproven.
-- Next 3 actions: add freshness metadata and pair-age gates; improve ledger accounting invariants; start deterministic replay/backtest module.
+- Known bugs/risks: source freshness is not yet surfaced to the engine; minimum pair age is disabled by default; heuristic strategy remains unproven; partial exits are not implemented.
+- Next 3 actions: add clearer source-data freshness and malformed-field diagnostics; finish ledger reconciliation/partial-exit design tests; start deterministic replay/backtest module.
 - Last commit: updated automatically in the latest milestone notes.

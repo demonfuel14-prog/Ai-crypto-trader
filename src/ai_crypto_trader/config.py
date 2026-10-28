@@ -40,6 +40,10 @@ class Settings:
     exit_fee_pct: float = 0.5
     slippage_pct: float = 1.0
     http_timeout_seconds: float = 10.0
+    http_max_retries: int = 2
+    http_retry_backoff_seconds: float = 0.5
+    http_min_request_interval_seconds: float = 0.25
+    market_cache_ttl_seconds: float = 15.0
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -59,6 +63,10 @@ class Settings:
             exit_fee_pct=_float("TRADER_EXIT_FEE_PCT", 0.5),
             slippage_pct=_float("TRADER_SLIPPAGE_PCT", 1.0),
             http_timeout_seconds=_float("TRADER_HTTP_TIMEOUT_SECONDS", 10.0),
+            http_max_retries=_int("TRADER_HTTP_MAX_RETRIES", 2),
+            http_retry_backoff_seconds=_float("TRADER_HTTP_RETRY_BACKOFF_SECONDS", 0.5),
+            http_min_request_interval_seconds=_float("TRADER_HTTP_MIN_REQUEST_INTERVAL_SECONDS", 0.25),
+            market_cache_ttl_seconds=_float("TRADER_MARKET_CACHE_TTL_SECONDS", 15.0),
         )
         if settings.poll_seconds < 5:
             raise ValueError("TRADER_POLL_SECONDS must be at least 5 seconds")
@@ -72,4 +80,6 @@ class Settings:
             raise ValueError("HTTP timeout must be positive")
         if not 0 <= settings.min_score <= 100:
             raise ValueError("TRADER_MIN_SCORE must be between 0 and 100")
+        if settings.http_max_retries > 5:
+            raise ValueError("TRADER_HTTP_MAX_RETRIES must be at most 5")
         return settings

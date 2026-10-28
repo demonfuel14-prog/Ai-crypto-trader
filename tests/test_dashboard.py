@@ -30,6 +30,30 @@ class DashboardTests(unittest.TestCase):
             self.assertIn("SAFE", html)
             self.assertIn("take profit", html)
 
+
+    def test_dashboard_shows_profitability_metrics(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "paper_state.json").write_text(json.dumps({
+                "starting_balance": 1000, "cash": 990, "positions": {},
+                "trades": [
+                    {"side": "buy", "fee_usd": 0.25, "realized_pnl": 0},
+                    {"side": "sell", "fee_usd": 0.25, "realized_pnl": 10},
+                    {"side": "buy", "fee_usd": 0.25, "realized_pnl": 0},
+                    {"side": "sell", "fee_usd": 0.25, "realized_pnl": -5},
+                ],
+            }), encoding="utf-8")
+            Path(tmp, "runtime_status.json").write_text(json.dumps({
+                "process_status": "running", "equity_history": [
+                    {"equity": 1000}, {"equity": 950}, {"equity": 980}
+                ],
+            }), encoding="utf-8")
+            html = render_dashboard(tmp)
+            self.assertIn("Closed trades", html)
+            self.assertIn("50.0%", html)
+            self.assertIn("2.00", html)
+            self.assertIn("5.00%", html)
+            self.assertIn("USD 1.00", html)
+
     def test_dashboard_rejects_non_localhost_binding(self):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaisesRegex(ValueError, "localhost"):

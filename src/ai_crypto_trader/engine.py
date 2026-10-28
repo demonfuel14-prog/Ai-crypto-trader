@@ -141,7 +141,8 @@ class TradingEngine:
                 ranked.append((analysis.score, market, analysis.reasons))
         ranked.sort(key=lambda item: item[0], reverse=True)
         for score, market, reasons in ranked:
-            if len(self.trader.positions) >= self.settings.max_open_positions:
+            if (self.settings.max_open_positions > 0
+                    and len(self.trader.positions) >= self.settings.max_open_positions):
                 break
             decision = self.risk.can_enter(market, self.trader.positions, self.trader.cash,
                                            self.trader.daily_realized_pnl())

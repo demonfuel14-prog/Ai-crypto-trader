@@ -44,17 +44,31 @@ def _parse_market(item) -> Market:
         sells = int(item["sells_24h"])
         created = item.get("pair_created_at_ms")
         created = int(created) if created is not None else None
+        optional = {
+            key: float(item.get(key, 0) or 0)
+            for key in ("volume_5m_usd", "volume_1h_usd", "price_change_5m_pct",
+                        "price_change_1h_pct", "price_change_6h_pct",
+                        "price_change_24h_pct", "market_cap_usd", "fdv_usd")
+        }
+        optional.update({
+            key: int(item.get(key, 0) or 0)
+            for key in ("buys_5m", "sells_5m", "buys_1h", "sells_1h")
+        })
     except (KeyError, TypeError, ValueError, OverflowError) as exc:
         raise ValueError(f"Market record is missing or has invalid fields: {exc}") from exc
     if not all(isinstance(v, str) and v.strip() for v in (address, pair_address, symbol, name)):
         raise ValueError("Market identifiers and names must be non-empty strings")
-    numeric = (price, liquidity, volume, buys, sells)
+    numeric = (price, liquidity, volume, buys, sells, *optional.values())
     if not all(math.isfinite(float(v)) for v in numeric):
         raise ValueError("Market numeric fields must be finite")
     if price <= 0 or liquidity < 0 or volume < 0 or buys < 0 or sells < 0:
         raise ValueError("Market price must be positive and other market values non-negative")
+    if any(value < 0 for key, value in optional.items()
+           if key not in ("price_change_5m_pct", "price_change_1h_pct",
+                          "price_change_6h_pct", "price_change_24h_pct")):
+        raise ValueError("Market optional numeric fields must be non-negative except price changes")
     return Market(address, pair_address, symbol, name, price, liquidity, volume,
-                  buys, sells, created)
+                  buys, sells, created, **optional)
 
 
 def load_snapshots(path: str | Path) -> list[tuple[datetime, list[Market]]]:

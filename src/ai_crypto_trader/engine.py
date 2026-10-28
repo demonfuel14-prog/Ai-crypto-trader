@@ -167,7 +167,9 @@ class TradingEngine:
                     continue
                 log.info("RugCheck passed %s normalized_risk=%s lp_locked_pct=%s",
                          market.symbol, report.score_normalised, report.lp_locked_pct)
-            if self.trader.buy(market, min(self.settings.position_size_usd, self.trader.cash)):
+            affordable_usd = max(0.0, (self.trader.cash - self.settings.network_fee_usd) / (1 + self.settings.entry_fee_pct / 100))
+            order_usd = min(self.settings.position_size_usd, affordable_usd)
+            if order_usd >= 1.0 and self.trader.buy(market, order_usd):
                 try:
                     self.brain.record_entry(market, score, reasons)
                 except (OSError, ValueError, TypeError, KeyError) as exc:

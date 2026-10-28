@@ -11,9 +11,9 @@ An independent, Windows-friendly Solana market research and paper-trading agent.
 1. Install Python 3.11 or newer.
 2. Clone this repository and open its folder in PowerShell.
 3. Run `py -3 -m venv .venv`
-4. Install dependencies with `\.venv\Scripts\python.exe -m pip install -r requirements.txt`
-5. Run offline tests with `\.venv\Scripts\python.exe -m unittest discover -s tests -v`
-6. Run `\.venv\Scripts\python.exe main.py --once` for one paper-only cycle, or `\.venv\Scripts\python.exe main.py` for continuous scanning.
+4. Install dependencies with `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`
+5. Run offline tests with `.\.venv\Scripts\python.exe -m unittest discover -s tests -v`
+6. Run `.\.venv\Scripts\python.exe main.py --once` for one paper-only cycle, or `.\.venv\Scripts\python.exe main.py` for continuous scanning.
 
 The default data directory is `data/`. It is created automatically. `Ctrl+C` stops the loop cleanly. Never put secrets in source control.
 
@@ -22,7 +22,7 @@ The default data directory is `data/`. It is created automatically. `Ctrl+C` sto
 A deterministic JSONL replay mode is available without network access and does not touch the paper portfolio state:
 
 ```powershell
-.\\.venv\\Scripts\\python.exe main.py --backtest examples/sample_snapshots.jsonl
+.\.venv\Scripts\python.exe main.py --backtest examples/sample_snapshots.jsonl
 ```
 
 The input is one JSON object per line with a timezone-aware `timestamp` and a `markets` array. Each market needs `address`, `pair_address`, `symbol`, `name`, `price_usd`, `liquidity_usd`, `volume_24h_usd`, `buys_24h`, `sells_24h`, and optional `pair_created_at_ms`. Snapshots must be strictly chronological. The report includes closed trades, net realized PnL, win rate, profit factor, estimated fees, drawdown, and hold time. Replay quality depends on the coverage and accuracy of the supplied snapshots; it is not evidence of future profitability.

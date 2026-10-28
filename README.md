@@ -24,7 +24,7 @@ Run continuously with `.\.venv\Scripts\python.exe main.py`, or double-click `run
 .\.venv\Scripts\python.exe main.py --dashboard
 ```
 
-Open [http://127.0.0.1:8765](http://127.0.0.1:8765). The read-only dashboard refreshes every five seconds and shows paper mode, cash/equity, open positions, PnL estimates, last scan status, errors, data-freshness caveats, and market validation diagnostics. It cannot place trades or bypass risk controls. It binds only to localhost.
+Open [http://127.0.0.1:8765](http://127.0.0.1:8765). The read-only dashboard updates data every five seconds without full-page reloads and shows total P&L history, cash/equity, realized/unrealized P&L, fees, win rate, profit factor, drawdown, open positions with stop-loss/take-profit levels, configured risk limits, last scan status, errors, data-freshness caveats, and market validation diagnostics. It cannot place trades or bypass risk controls. It binds only to localhost.
 
 ## Historical replay and evaluation
 
@@ -48,6 +48,10 @@ Replay requires timestamped JSONL snapshots in strict chronological order. Once 
 - `tests/`: offline tests that do not require the live API.
 
 See [ROADMAP.md](ROADMAP.md), [CHANGELOG.md](CHANGELOG.md), and [docs/OPERATIONS.md](docs/OPERATIONS.md). GitHub Actions tests Python 3.11 and 3.12; local Windows endpoint behavior still needs a smoke test.
+
+## Research principles applied
+
+The project adopts practices used in systematic trading research: explicit fees and slippage, paper-only forward testing, chronological walk-forward validation, parameter robustness checks, transparent drawdown/profit-factor reporting, explainable decisions, and bounded historical snapshots. No public bot technique can make a strategy 100% profitable. We do not copy unverifiable profit claims or repeatedly optimize on the same data used to judge a strategy; candidate improvements require out-of-sample validation.
 
 ## Important limitations
 

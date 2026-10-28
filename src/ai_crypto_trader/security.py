@@ -103,6 +103,6 @@ class RugCheckClient:
             )
             self._cache[mint] = (self.clock(), report)
             return report
-        except (requests.RequestException, ValueError, TypeError) as exc:
+        except (requests.RequestException, ValueError, TypeError, OverflowError) as exc:
             log.warning("RugCheck unavailable for %s: %s", mint, exc)
             return None

@@ -1,3 +1,8 @@
+## Balance-limited open positions
+
+- Removed the default three-position cap. With `TRADER_MAX_OPEN_POSITIONS=0`, cash and position sizing determine how many paper positions can be opened; a positive setting remains an optional manual cap.
+- Updated risk checks, dashboard wording, and regression tests.
+
 # Changelog
 
 ## Overnight $100 paper-readiness audit

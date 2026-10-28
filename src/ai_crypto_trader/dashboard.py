@@ -133,6 +133,8 @@ def render_dashboard(data_dir):
         age = candidate.get("age_minutes")
         age_label = "unknown" if age is None else "{:.0f}m".format(float(age))
         eligible = bool(candidate.get("eligible", False))
+        reason_items = candidate.get("reasons", [])
+        reason_text = escape("; ".join(str(item) for item in reason_items[:2])) if isinstance(reason_items, list) else ""
         decision_label = "SIGNAL PASS" if eligible else "FILTERED"
         decision_class = "positive" if eligible else "negative"
         link = ("<a href='https://dexscreener.com/solana/{}' target='_blank' rel='noopener noreferrer'>{}</a>".format(pair_address, symbol)
@@ -140,13 +142,13 @@ def render_dashboard(data_dir):
         scanner_rows.append(
             "<tr><td class='sub mono'>{}</td><td><span class='coin'>{}</span><span class='sub mono'>{}</span></td>"
             "<td class='mono'>{:.0f}</td><td class='mono'>USD {:,.0f}</td><td class='mono'>USD {:,.0f}</td>"
-            "<td class='{} mono'>{:+.1f}%</td><td class='sub'>{}</td><td class='{}'>{}</td></tr>".format(
+            "<td class='{} mono'>{:+.1f}%</td><td class='sub'>{}</td><td class='{}'>{}</td><td class='sub'>{}</td></tr>".format(
                 rank, link, address, score, liquidity, volume,
                 "positive" if change5 >= 0 else "negative", change5, age_label,
-                decision_class, decision_label
+                decision_class, decision_label, reason_text
             )
         )
-    scanner_rows_html = "".join(scanner_rows) or '<tr><td colspan="8" class="sub" style="padding:22px">Waiting for first successful discovery scan.</td></tr>'
+    scanner_rows_html = "".join(scanner_rows) or '<tr><td colspan="9" class="sub" style="padding:22px">Waiting for first successful discovery scan.</td></tr>'
     brain = runtime.get("adaptive_brain", {})
     if not isinstance(brain, dict) or not brain:
         # Fall back to the persisted brain file so the dashboard can still render
@@ -255,7 +257,7 @@ footer{display:flex;justify-content:space-between;gap:12px;margin-top:26px;paddi
 <div class="sectionhead" id="performance"><div><h2>Total P&amp;L</h2><p>Estimated liquidation equity minus starting balance, after modeled exit costs.</p></div><span class="count">LAST 100 SCANS</span></div>
 <div class="card pnl-card"><div class="pnl-head"><div><div class="metrichead">Total portfolio P&amp;L</div><div class="value EQUITYCLASS" data-live="pnl-total">EQUITYCHANGE</div></div><div class="pnl-legend"><span></span>Simulated equity change</div></div><div id="pnl-chart" data-live="pnl-chart">PNLCHART</div><div class="hint">Historical points are recorded scan snapshots. The latest point estimates net liquidation of open positions; missing quotes can make this estimate stale.</div></div>
 <div class="sectionhead" id="scanner"><div><h2>DEX scanner</h2><p>Broad Solana discovery, ranked signals, and hard-filter visibility. A signal pass is not security approval.</p></div><span class="count"><span data-live="scanner-count">SCANNERTOTAL</span> scanned · <span data-live="scanner-eligible">SCANNERELIGIBLE</span> signal pass</span></div>
-<div class="panel tablewrap"><table style="min-width:850px"><thead><tr><th>#</th><th>Token / mint</th><th>Score</th><th>Liquidity</th><th>24h volume</th><th>5m change</th><th>Pair age</th><th>Strategy gate</th></tr></thead><tbody data-live="scanner-rows">SCANNERROWS</tbody></table></div>
+<div class="panel tablewrap"><table style="min-width:850px"><thead><tr><th>#</th><th>Token / mint</th><th>Score</th><th>Liquidity</th><th>24h volume</th><th>5m change</th><th>Pair age</th><th>Strategy gate</th><th>Signal notes</th></tr></thead><tbody data-live="scanner-rows">SCANNERROWS</tbody></table></div>
 <div class="hint" style="margin-top:8px">Discovery combines latest profiles, boosts, community takeovers, and rotating DEX search queries. This is broad coverage, not every Solana mint. Strategy filters, balance checks, loss lockout, cooldown, and RugCheck still gate entries.</div>
 <div class="sectionhead" id="positions"><div><h2>Open paper positions</h2><p>Current simulated holdings and estimated value.</p></div><span class="count">COUNT OPEN</span></div>
 <div class="panel tablewrap"><table><thead><tr><th>Asset / mint</th><th>Entry price</th><th>Mark price</th><th>Stop loss</th><th>Take profit</th><th>Market value</th><th>Unrealized P&amp;L</th><th>Return</th></tr></thead><tbody data-live="position-rows">ROWS</tbody></table></div>

@@ -24,10 +24,26 @@ def render_dashboard(data_dir):
     cash = float(state.get("cash", 0) or 0)
     positions = state.get("positions", {})
     trades = state.get("trades", [])
-    realized = sum(
-        float(t.get("realized_pnl", 0) or 0)
-        for t in trades if isinstance(t, dict) and t.get("side") == "sell"
-    )
+    closed_trades = [t for t in trades if isinstance(t, dict) and t.get("side") == "sell"] if isinstance(trades, list) else []
+    closed_pnls = [float(t.get("realized_pnl", 0) or 0) for t in closed_trades]
+    realized = sum(closed_pnls)
+    wins = [p for p in closed_pnls if p > 0]
+    losses = [p for p in closed_pnls if p < 0]
+    gross_profit = sum(wins)
+    gross_loss = abs(sum(losses))
+    win_rate = (len(wins) / len(closed_pnls) * 100) if closed_pnls else 0.0
+    profit_factor = (gross_profit / gross_loss) if gross_loss else (float("inf") if gross_profit > 0 else 0.0)
+    fees_total = sum(float(t.get("fee_usd", 0) or 0) for t in trades if isinstance(t, dict)) if isinstance(trades, list) else 0.0
+    history = runtime.get("equity_history", [])
+    equity_points = [float(p.get("equity", 0)) for p in history if isinstance(p, dict) and isinstance(p.get("equity"), (int, float))] if isinstance(history, list) else []
+    peak = float(state.get("starting_balance", 1000) or 1000)
+    max_drawdown = 0.0
+    for point in equity_points:
+        peak = max(peak, point)
+        if peak > 0:
+            max_drawdown = max(max_drawdown, (peak - point) / peak * 100)
+    unquoted = runtime.get("unquoted_positions", [])
+    unquoted_html = ('<div class="notice error"><span class="dot"></span><div><b>Held position quote missing</b><p>{}</p></div></div>'.format(escape(", ".join(map(str, unquoted)))) if unquoted else "")
     rows, market_value, unrealized = [], 0.0, 0.0
     if isinstance(positions, dict):
         for address, p in positions.items():
@@ -143,6 +159,13 @@ footer{display:flex;justify-content:space-between;gap:12px;margin-top:26px;paddi
 <div class="card"><div class="metrichead">Realized P&amp;L <span class="metricicon">↗</span></div><div class="value REALIZEDCLASS">REALIZEDVAL</div><div class="hint">Closed paper positions</div></div>
 <div class="card"><div class="metrichead">Unrealized P&amp;L <span class="metricicon">⌁</span></div><div class="value UNREALIZEDCLASS">UNREALIZEDVAL</div><div class="hint">Estimate on open positions</div></div>
 </div>
+<div class="grid analytics">
+<div class="card"><div class="metrichead">Closed trades</div><div class="value">CLOSEDCOUNT</div><div class="hint">Completed paper positions</div></div>
+<div class="card"><div class="metrichead">Win rate</div><div class="value">WINRATE</div><div class="hint">Winners / all closed trades</div></div>
+<div class="card"><div class="metrichead">Profit factor</div><div class="value">PROFITFACTOR</div><div class="hint">Gross wins / gross losses</div></div>
+<div class="card"><div class="metrichead">Fees paid est.</div><div class="value">FEESTOTAL</div><div class="hint">Entry and exit estimates</div></div>
+<div class="card"><div class="metrichead">Max drawdown</div><div class="value">DRAWDOWN</div><div class="hint">From recorded equity snapshots</div></div>
+</div>
 <div class="sectionhead" id="positions"><div><h2>Open positions</h2><p>Current simulated holdings and estimated value.</p></div><span class="count">COUNT OPEN</span></div>
 <div class="panel tablewrap"><table><thead><tr><th>Asset / mint</th><th>Entry price</th><th>Market value</th><th>Unrealized P&amp;L</th></tr></thead><tbody>ROWS</tbody></table></div>
 <div class="sectionhead" id="activity"><div><h2>Recent activity</h2><p>Latest paper orders recorded by the strategy.</p></div><span class="count">LAST 12 EVENTS</span></div>
@@ -157,6 +180,7 @@ footer{display:flex;justify-content:space-between;gap:12px;margin-top:26px;paddi
 <div class="healthitem"><span>Exits this cycle</span><b>EXITS</b></div>
 <div class="healthitem" style="grid-column:span 2"><span>Validation diagnostics</span><b>DIAGNOSTICS</b></div>
 </div>
+UNQUOTEDNOTICE
 ERROR
 <footer><span>ORBIT · Solana paper-trading research terminal</span><span>Quotes are provider snapshots, not guaranteed real-time data. No live trading.</span></footer>
 </main></div></body></html>"""
@@ -172,6 +196,12 @@ ERROR
         "UNREALIZEDVAL": ("+" if unrealized >= 0 else "") + "USD " + format(unrealized, ",.2f"),
         "UNREALIZEDCLASS": "positive" if unrealized >= 0 else "negative",
         "COUNT": str(len(rows)),
+        "CLOSEDCOUNT": str(len(closed_pnls)),
+        "WINRATE": format(win_rate, ".1f") + "%",
+        "PROFITFACTOR": ("∞" if profit_factor == float("inf") else format(profit_factor, ".2f")),
+        "FEESTOTAL": "USD " + format(fees_total, ",.2f"),
+        "DRAWDOWN": format(max_drawdown, ".2f") + "%",
+        "UNQUOTEDNOTICE": unquoted_html,
         "UPDATED": updated, "SCAN": scan, "MARKETS": metrics["markets"],
         "ENTRIES": metrics["entries"], "EXITS": metrics["exits"],
         "FRESHNESS": freshness, "DIAGNOSTICS": diagnostics,

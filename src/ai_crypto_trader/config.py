@@ -1,5 +1,6 @@
 """Configuration with safe defaults and environment overrides."""
 from dataclasses import dataclass
+import math
 import os
 
 
@@ -11,6 +12,8 @@ def _float(name: str, default: float) -> float:
         value = float(raw)
     except ValueError as exc:
         raise ValueError(f"{name} must be a number") from exc
+    if not math.isfinite(value):
+        raise ValueError(f"{name} must be finite")
     if value < 0:
         raise ValueError(f"{name} must be >= 0")
     return value
@@ -82,4 +85,6 @@ class Settings:
             raise ValueError("TRADER_MIN_SCORE must be between 0 and 100")
         if settings.http_max_retries > 5:
             raise ValueError("TRADER_HTTP_MAX_RETRIES must be at most 5")
+        if settings.slippage_pct >= 100:
+            raise ValueError("TRADER_SLIPPAGE_PCT must be less than 100")
         return settings

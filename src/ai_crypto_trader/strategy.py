@@ -100,7 +100,7 @@ def analyze_market(market: Market, min_liquidity: float = 20000,
     if market.pair_created_at_ms is None:
         reasons.append("pair age unavailable")
         if min_pair_age_minutes > 0:
-            reasons.append("rejected because minimum pair age cannot be verified")
+            reasons.append("pair rejected because minimum age cannot be verified")
             age_valid = False
     else:
         current_ms = now_ms if now_ms is not None else int(time.time() * 1000)

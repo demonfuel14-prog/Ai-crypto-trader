@@ -17,7 +17,8 @@ Copy .env.example to .env only if using a local environment loader in a future v
 
 ## Files
 - data/paper_state.json — persistent virtual cash, positions, and trade ledger.
-- Console logs — cycle activity and upstream errors.
+- Console logs — cycle activity and upstream errors. Market-data requests use bounded retries, short in-memory caching, and request pacing.
+- Market-data defaults: 2 retries for transient errors, exponential backoff starting at 0.5 seconds, at least 0.25 seconds between requests, and a 15-second in-memory cache. These are configurable through the `TRADER_HTTP_*` and `TRADER_MARKET_CACHE_TTL_SECONDS` variables.
 - ROADMAP.md — authoritative next steps and status for future AI conversations.
 
 ## Safety

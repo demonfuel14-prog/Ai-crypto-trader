@@ -118,10 +118,12 @@ def render_dashboard(data_dir):
         analysis = persisted_brain.get("last_analysis", {})
         brain = dict(analysis) if isinstance(analysis, dict) else {}
         brain.setdefault("closed_trades", len(persisted_brain.get("closed_trades", [])))
+        brain.setdefault("learning_sample_trades", brain.get("closed_trades", 0))
         brain.setdefault("active_min_score", persisted_brain.get("active_min_score", "—"))
         brain.setdefault("tuning_status", "Waiting for first completed paper trade")
         brain.setdefault("insights", [])
     brain_closed = escape(str(brain.get("closed_trades", 0)))
+    brain_samples = escape(str(brain.get("learning_sample_trades", brain.get("closed_trades", 0))))
     brain_score = escape(str(brain.get("active_min_score", "—")))
     brain_tuning = escape(str(brain.get("tuning_status", "Waiting for first completed paper trade")))
     brain_insights = escape("; ".join(
@@ -130,7 +132,7 @@ def render_dashboard(data_dir):
             float(item.get("win_rate_pct", 0)), float(item.get("avg_return_pct", 0)))
         for item in brain.get("insights", [])[:3] if isinstance(item, dict)
     ) or "Collecting trade outcomes; insights appear after at least five matching trades.")
-    starting_balance = float(state.get("starting_balance", 1000) or 1000)
+    starting_balance = float(state.get("starting_balance", 100) or 100)
     equity = cash + market_value
     equity_change = equity - starting_balance
     equity_class = "positive" if equity_change >= 0 else "negative"
@@ -220,7 +222,7 @@ footer{display:flex;justify-content:space-between;gap:12px;margin-top:26px;paddi
 <div class="panel tablewrap"><table><thead><tr><th>Timestamp</th><th>Side</th><th>Asset</th><th>Reason</th><th>Realized P&amp;L</th><th>Fee est.</th></tr></thead><tbody data-live="trade-rows">RECENT_ACTIVITY</tbody></table></div>
 <div class="sectionhead" id="brain"><div><h2>Adaptive strategy brain</h2><p>Persistent trade memory and cautious score-threshold learning.</p></div><span class="count">PAPER LEARNING</span></div>
 <div class="healthgrid">
-<div class="healthitem"><span>Closed trades learned</span><b data-live="brain-closed">BRAINCLOSED</b></div>
+<div class="healthitem"><span>Closed trades / learning samples</span><b data-live="brain-closed">BRAINCLOSED / BRAINSAMPLES</b></div>
 <div class="healthitem"><span>Active entry score threshold</span><b data-live="brain-score">BRAINSCORE</b></div>
 <div class="healthitem" style="grid-column:span 2"><span>Learning / tuning status</span><b data-live="brain-tuning">BRAINTUNING</b></div>
 <div class="healthitem" style="grid-column:span 4"><span>Observed market-pattern outcomes (descriptive, not causal proof)</span><b data-live="brain-insights">BRAININSIGHTS</b></div>
@@ -269,9 +271,10 @@ footer{display:flex;justify-content:space-between;gap:12px;margin-top:26px;paddi
         "PNLCHART": pnl_chart,
         "RISKSTOP": format(stop_loss_pct, ".1f") + "%",
         "RISKTAKE": format(take_profit_pct, ".1f") + "%",
-        "RISKSIZE": "USD " + format(float(runtime.get("position_size_usd", 25.0) or 25.0), ".2f") + " / " + str(runtime.get("max_open_positions", 3)),
-        "RISKDAILY": "USD " + format(float(runtime.get("daily_loss_limit_usd", 50.0) or 50.0), ".2f"),
+        "RISKSIZE": "USD " + format(float(runtime.get("position_size_usd", 10.0) or 10.0), ".2f") + " / " + str(runtime.get("max_open_positions", 3)),
+        "RISKDAILY": "USD " + format(float(runtime.get("daily_loss_limit_usd", 5.0) or 5.0), ".2f"),
         "BRAINCLOSED": brain_closed,
+        "BRAINSAMPLES": brain_samples,
         "BRAINSCORE": brain_score,
         "BRAINTUNING": brain_tuning,
         "BRAININSIGHTS": brain_insights,

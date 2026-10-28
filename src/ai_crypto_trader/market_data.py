@@ -1,8 +1,10 @@
 """Public market data adapter. Treat all upstream fields as untrusted."""
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Callable
 import logging
 import math
+import time
+
 import requests
 
 log = logging.getLogger(__name__)
@@ -37,18 +39,85 @@ def _number(value: Any, default: float = 0.0) -> float:
 
 
 class DexScreenerClient:
-    def __init__(self, timeout_seconds: float = 10.0, session=None):
+    """Small resilient client with bounded retries, pacing, and in-memory TTL cache.
+
+    The cache is intentionally process-local: it reduces duplicate requests during
+    short bursts without treating old market data as indefinitely current.
+    """
+
+    def __init__(
+        self,
+        timeout_seconds: float = 10.0,
+        session=None,
+        *,
+        max_retries: int = 2,
+        retry_backoff_seconds: float = 0.5,
+        min_request_interval_seconds: float = 0.25,
+        cache_ttl_seconds: float = 15.0,
+        sleep: Callable[[float], None] = time.sleep,
+        clock: Callable[[], float] = time.monotonic,
+    ):
+        if timeout_seconds <= 0:
+            raise ValueError("timeout_seconds must be positive")
+        if max_retries < 0:
+            raise ValueError("max_retries must be >= 0")
+        if retry_backoff_seconds < 0 or min_request_interval_seconds < 0 or cache_ttl_seconds < 0:
+            raise ValueError("retry, pacing, and cache durations must be >= 0")
         self.timeout_seconds = timeout_seconds
         self.session = session or requests.Session()
+        self.max_retries = max_retries
+        self.retry_backoff_seconds = retry_backoff_seconds
+        self.min_request_interval_seconds = min_request_interval_seconds
+        self.cache_ttl_seconds = cache_ttl_seconds
+        self._sleep = sleep
+        self._clock = clock
+        self._last_request_at: float | None = None
+        self._cache: dict[str, tuple[float, Any]] = {}
+
+    def _pace(self) -> None:
+        now = self._clock()
+        if self._last_request_at is not None:
+            wait = self.min_request_interval_seconds - (now - self._last_request_at)
+            if wait > 0:
+                self._sleep(wait)
+        self._last_request_at = self._clock()
 
     def _get_json(self, url: str) -> Any:
-        try:
-            response = self.session.get(url, timeout=self.timeout_seconds,
-                                        headers={"User-Agent": "Ai-crypto-trader/0.1"})
-            response.raise_for_status()
-            return response.json()
-        except (requests.RequestException, ValueError) as exc:
-            raise MarketDataError(f"Market data request failed: {exc}") from exc
+        now = self._clock()
+        cached = self._cache.get(url)
+        if cached and self.cache_ttl_seconds > 0 and now - cached[0] < self.cache_ttl_seconds:
+            return cached[1]
+
+        last_error: Exception | None = None
+        for attempt in range(self.max_retries + 1):
+            self._pace()
+            try:
+                response = self.session.get(
+                    url,
+                    timeout=self.timeout_seconds,
+                    headers={"User-Agent": "Ai-crypto-trader/0.2"},
+                )
+                response.raise_for_status()
+                payload = response.json()
+                self._cache[url] = (self._clock(), payload)
+                return payload
+            except (requests.RequestException, ValueError) as exc:
+                last_error = exc
+                response = getattr(exc, "response", None)
+                status = getattr(response, "status_code", None)
+                # Retry only transient transport errors, rate limits, and server errors.
+                retryable = not isinstance(exc, requests.HTTPError) or status == 429 or (
+                    isinstance(status, int) and 500 <= status <= 599
+                )
+                if not retryable or attempt >= self.max_retries:
+                    break
+                delay = self.retry_backoff_seconds * (2 ** attempt)
+                log.warning("Market data request failed (attempt %s/%s); retrying in %.2fs",
+                            attempt + 1, self.max_retries + 1, delay)
+                if delay:
+                    self._sleep(delay)
+
+        raise MarketDataError(f"Market data request failed: {last_error}") from last_error
 
     def discover_addresses(self) -> list[str]:
         payload = self._get_json(PROFILE_URL)

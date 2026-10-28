@@ -1,6 +1,7 @@
-"""Persistent paper portfolio. Atomic writes reduce corruption risk."""
+"""Persistent paper portfolio with fail-closed ledger validation."""
 from datetime import datetime, timezone
 import json
+import math
 import os
 from pathlib import Path
 import tempfile
@@ -10,10 +11,24 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _finite_number(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
 class PaperTrader:
     def __init__(self, data_dir: str, starting_balance: float = 1000.0,
                  entry_fee_pct: float = 0.5, exit_fee_pct: float = 0.5,
                  slippage_pct: float = 1.0):
+        for name, value in (("starting_balance", starting_balance),
+                            ("entry_fee_pct", entry_fee_pct),
+                            ("exit_fee_pct", exit_fee_pct),
+                            ("slippage_pct", slippage_pct)):
+            if not _finite_number(value) or value < 0:
+                raise ValueError(f"{name} must be a finite non-negative number")
+        if starting_balance <= 0:
+            raise ValueError("starting_balance must be positive")
+        if slippage_pct >= 100:
+            raise ValueError("slippage_pct must be less than 100")
         self.directory = Path(data_dir)
         self.directory.mkdir(parents=True, exist_ok=True)
         self.state_path = self.directory / "paper_state.json"
@@ -21,7 +36,10 @@ class PaperTrader:
         self.exit_fee_pct = exit_fee_pct / 100
         self.slippage_pct = slippage_pct / 100
         if self.state_path.exists():
-            self.state = json.loads(self.state_path.read_text(encoding="utf-8"))
+            try:
+                self.state = json.loads(self.state_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError) as exc:
+                raise ValueError(f"Paper state file cannot be read safely: {exc}") from exc
             self._validate_state()
         else:
             self.state = {"starting_balance": float(starting_balance),
@@ -30,17 +48,72 @@ class PaperTrader:
             self._save()
 
     def _validate_state(self):
-        if not isinstance(self.state, dict) or not isinstance(self.state.get("positions"), dict) or not isinstance(self.state.get("trades"), list):
-            raise ValueError("Paper state file has an invalid schema")
+        if not isinstance(self.state, dict):
+            raise ValueError("Paper state must be a JSON object")
+        if not isinstance(self.state.get("positions"), dict) or not isinstance(self.state.get("trades"), list):
+            raise ValueError("Paper state has an invalid schema")
         for key in ("starting_balance", "cash"):
-            if not isinstance(self.state.get(key), (int, float)) or self.state[key] < 0:
+            value = self.state.get(key)
+            if not _finite_number(value) or value < 0:
                 raise ValueError(f"Paper state has invalid {key}")
+        if self.state["starting_balance"] <= 0:
+            raise ValueError("Paper state starting_balance must be positive")
+
+        position_numeric = ("entry_price", "quantity", "cost_basis", "entry_fee", "last_price")
+        for address, position in self.state["positions"].items():
+            if not isinstance(address, str) or not isinstance(position, dict):
+                raise ValueError("Paper state contains an invalid position")
+            if position.get("address") != address:
+                raise ValueError("Paper position address does not match its key")
+            for field in ("pair_address", "symbol", "name", "opened_at"):
+                if not isinstance(position.get(field), str) or not position[field]:
+                    raise ValueError(f"Paper position has invalid {field}")
+            for field in position_numeric:
+                value = position.get(field)
+                if not _finite_number(value):
+                    raise ValueError(f"Paper position has invalid {field}")
+            if position["entry_price"] <= 0 or position["last_price"] <= 0 or position["quantity"] <= 0:
+                raise ValueError("Paper position price and quantity must be positive")
+            if position["cost_basis"] < 0 or position["entry_fee"] < 0:
+                raise ValueError("Paper position costs cannot be negative")
+
+        trade_numeric = ("price", "quantity", "notional_usd", "fee_usd", "realized_pnl")
+        for trade in self.state["trades"]:
+            if not isinstance(trade, dict) or trade.get("side") not in ("buy", "sell"):
+                raise ValueError("Paper ledger contains an invalid trade")
+            if not isinstance(trade.get("timestamp"), str) or not trade["timestamp"]:
+                raise ValueError("Paper ledger trade has invalid timestamp")
+            for field in ("address", "symbol"):
+                if not isinstance(trade.get(field), str) or not trade[field]:
+                    raise ValueError(f"Paper ledger trade has invalid {field}")
+            for field in trade_numeric:
+                if not _finite_number(trade.get(field)):
+                    raise ValueError(f"Paper ledger trade has invalid {field}")
+            if trade["price"] <= 0 or trade["quantity"] <= 0:
+                raise ValueError("Paper ledger trade price and quantity must be positive")
+            if trade["notional_usd"] < 0 or trade["fee_usd"] < 0:
+                raise ValueError("Paper ledger notional and fees cannot be negative")
+
+        self._assert_accounting_invariant()
+
+    def _assert_accounting_invariant(self):
+        """Cash + open cost basis must equal start balance + realized PnL."""
+        realized = sum(float(t["realized_pnl"]) for t in self.state["trades"]
+                       if t["side"] == "sell")
+        open_cost = sum(float(p["cost_basis"]) for p in self.state["positions"].values())
+        actual = float(self.state["cash"]) + open_cost
+        expected = float(self.state["starting_balance"]) + realized
+        if not math.isclose(actual, expected, rel_tol=1e-8, abs_tol=1e-5):
+            raise ValueError(
+                "Paper ledger accounting invariant failed: cash + open cost basis "
+                "does not equal starting balance + realized PnL"
+            )
 
     def _save(self):
         fd, temp_path = tempfile.mkstemp(prefix="paper_state_", suffix=".tmp", dir=self.directory)
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as handle:
-                json.dump(self.state, handle, indent=2, sort_keys=True)
+                json.dump(self.state, handle, indent=2, sort_keys=True, allow_nan=False)
                 handle.flush()
                 os.fsync(handle.fileno())
             os.replace(temp_path, self.state_path)
@@ -62,14 +135,18 @@ class PaperTrader:
                    if t.get("side") == "sell" and str(t.get("timestamp", "")).startswith(today))
 
     def buy(self, market, usd_amount: float) -> bool:
-        if market.address in self.positions or usd_amount <= 0 or usd_amount > self.cash:
+        if not _finite_number(usd_amount) or market.address in self.positions or usd_amount <= 0 or usd_amount > self.cash:
+            return False
+        if not _finite_number(market.price_usd) or market.price_usd <= 0:
             return False
         entry_price = market.price_usd * (1 + self.slippage_pct)
         fee = usd_amount * self.entry_fee_pct
         total_cost = usd_amount + fee
-        if total_cost > self.cash:
+        if not math.isfinite(total_cost) or total_cost > self.cash:
             return False
         quantity = usd_amount / entry_price
+        if not math.isfinite(quantity) or quantity <= 0:
+            return False
         self.state["cash"] = round(self.cash - total_cost, 8)
         self.positions[market.address] = {
             "address": market.address, "pair_address": market.pair_address,
@@ -82,30 +159,36 @@ class PaperTrader:
             "address": market.address, "symbol": market.symbol, "price": entry_price,
             "quantity": quantity, "notional_usd": usd_amount, "fee_usd": fee,
             "realized_pnl": 0.0})
+        self._assert_accounting_invariant()
         self._save()
         return True
 
     def mark(self, market):
         position = self.positions.get(market.address)
-        if position:
+        if position and _finite_number(market.price_usd) and market.price_usd > 0:
             position["last_price"] = market.price_usd
             self._save()
 
     def sell(self, address: str, current_price: float, reason: str) -> bool:
         position = self.positions.get(address)
-        if not position or current_price <= 0:
+        if not position or not _finite_number(current_price) or current_price <= 0:
             return False
         execution_price = current_price * (1 - self.slippage_pct)
+        if not math.isfinite(execution_price) or execution_price <= 0:
+            return False
         gross = position["quantity"] * execution_price
         fee = gross * self.exit_fee_pct
         proceeds = max(0.0, gross - fee)
         pnl = proceeds - float(position["cost_basis"])
+        if not all(math.isfinite(value) for value in (gross, fee, proceeds, pnl)):
+            return False
         self.state["cash"] = round(self.cash + proceeds, 8)
         self.state["trades"].append({"timestamp": utc_now(), "side": "sell",
             "address": address, "symbol": position["symbol"], "price": execution_price,
             "quantity": position["quantity"], "notional_usd": gross, "fee_usd": fee,
             "realized_pnl": pnl, "reason": reason})
         del self.positions[address]
+        self._assert_accounting_invariant()
         self._save()
         return True
 

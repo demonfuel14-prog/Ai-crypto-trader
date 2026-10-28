@@ -2,7 +2,7 @@
 
 Last updated: 2026-10-28
 Project: demonfuel14-prog/Ai-crypto-trader
-Status: Phase 1 foundation implementation; paper-only.
+Status: Phase 1 foundation implemented; CI unit tests pass on Python 3.11 and 3.12. Windows smoke test still required.
 
 ## Mission
 Build a clean, modular Solana token research and autonomous paper-trading agent inspired by the autonomous operating loop in the user's video. It should discover markets, validate data, score opportunities, apply risk controls, simulate entries/exits, persist state, and produce auditable logs. It runs on the user's Windows PC while it is on; always-on hosting is not a requirement.
@@ -16,34 +16,37 @@ Build a clean, modular Solana token research and autonomous paper-trading agent 
 6. Preserve persistent state. Never reset trade history or portfolio state without explicit consent.
 
 ## Current implementation snapshot
-- [x] Separate repository confirmed: demonfuel14-prog/Ai-crypto-trader (private).
-- [x] Initial README and roadmap established.
-- [ ] Complete modular source files, tests, CI, and Windows launcher.
-- [ ] Run tests in GitHub Actions / local Windows and record truthful results.
-- [ ] Run the user's first one-cycle paper smoke test and inspect logs.
-- [ ] Verify live market-data endpoint behavior and rate limits.
-- [ ] Add robust exit monitoring, fee/slippage modeling, and reporting.
-- [ ] Validate on historical/replay data before extended paper operation.
+- [x] Separate private repository confirmed: demonfuel14-prog/Ai-crypto-trader.
+- [x] Canonical README, roadmap, architecture decisions, changelog, and Windows operating guide.
+- [x] Modular config, DexScreener market-data adapter, token scoring, centralized risk gates, persistent paper trader, and autonomous cycle engine.
+- [x] Windows launcher and one-cycle/status CLI.
+- [x] Unit tests for scoring, risk gates, data validation, persistence/restart, outage handling, and same-cycle re-entry prevention.
+- [x] GitHub Actions unit tests pass on Python 3.11 and 3.12: 13 tests each, at commit ce6acf9d033b1cdf4e9bd2eec2b019e55bc54792.
+- [ ] Run a clean Windows setup and local tests on the user's PC.
+- [ ] Run the first one-cycle paper smoke test and inspect output/state.
+- [ ] Verify live market-data endpoint behavior and rate limits from the user's network.
+- [ ] Add stronger request pacing/cache/backoff and stale-data detection.
+- [ ] Add historical/replay testing and richer reporting.
 - [ ] Add optional dashboard only after core engine is stable.
 - [ ] Consider real execution only after explicit approval, threat modeling, and independent security review.
 
 ## Phases and acceptance criteria
 
-### Phase 0 — Repository safety and scope
+### Phase 0 — Repository safety and scope — COMPLETE
 - Confirm repository identity and permissions.
 - Keep all work inside this repository.
 - Document no-wallet/no-live-trading boundary.
 - Acceptance: original repository untouched; new repo contains canonical roadmap.
 
-### Phase 1 — Reliable foundation
+### Phase 1 — Reliable foundation — IMPLEMENTED; LOCAL WINDOWS VALIDATION PENDING
 - Config with safe defaults and environment overrides.
 - Market data client with timeouts, HTTP error handling, schema validation, Solana-chain filtering, deduplication.
 - Explainable strategy score and explicit reasons.
-- Risk manager with position cap, max open positions, stop loss, take profit, cooldown, daily loss guard.
+- Risk manager with position cap, max open positions, stop loss, take profit, cooldown-equivalent duplicate prevention, daily loss guard.
 - Persistent paper ledger with atomic JSON writes and restart recovery.
-- Engine loop, structured logs, one-shot mode, clean shutdown.
+- Engine loop, structured logs, one-shot mode, clean Ctrl+C shutdown.
 - Unit tests requiring no internet.
-- Acceptance: tests pass; one-shot works offline with mocked data; live API errors do not crash the loop.
+- Acceptance so far: 13 tests pass in GitHub Actions on Python 3.11 and 3.12. Still required: local Windows clean setup, one-shot smoke test, and live endpoint check.
 
 ### Phase 2 — Market-data quality
 - Validate pair age, liquidity, volume, price, buy/sell counts, mint/pair identifiers.
@@ -64,7 +67,7 @@ Build a clean, modular Solana token research and autonomous paper-trading agent 
 - Acceptance: repeatable test reports and explicit limitations; no claim of profitability from a tiny sample.
 
 ### Phase 5 — Operational readiness on Windows
-- Windows launcher, .env.example, rotating logs, health/status output, graceful Ctrl+C.
+- Windows launcher, .env.example, logs, health/status output, graceful Ctrl+C.
 - Test Python 3.11+ and a clean venv on the user's machine.
 - Acceptance: setup guide works from a fresh clone; restart preserves paper ledger.
 
@@ -79,15 +82,16 @@ Build a clean, modular Solana token research and autonomous paper-trading agent 
 - Never store seed phrases in repository or plain-text config. Do not enable live trading by default.
 
 ## Current known limitations
-- DexScreener public endpoints are not guaranteed to be stable or unlimited.
+- DexScreener public endpoints are not guaranteed to be stable or unlimited; current adapter has timeout and schema checks but no persistent cache or retry/backoff.
 - Heuristic scoring does not establish expected profitability.
 - Paper fills cannot fully model on-chain fees, latency, MEV, failed transactions, or pool changes.
 - A local PC process stops when the PC sleeps, shuts down, or loses connectivity.
-- The user still needs to run the initial setup and smoke test on Windows.
+- The user still needs to run initial setup and smoke test on Windows.
+- .env.example documents variables, but main.py does not automatically load a .env file; set environment variables in PowerShell or use the Windows process environment.
 
 ## Protocol for every new AI/conversation
-1. Read this file, README.md, docs/DECISIONS.md, CHANGELOG.md, and current Git status/branch.
-2. Inspect the latest code and CI results before assuming anything works.
+1. Read this file, README.md, docs/DECISIONS.md, CHANGELOG.md, and docs/OPERATIONS.md.
+2. Inspect the latest code, branch, commit, and CI results before assuming anything works.
 3. Identify the current phase, last completed acceptance criteria, known failures, and next unchecked tasks.
 4. Make small, reviewable changes only in this repository.
 5. Add/update tests with each behavior change.

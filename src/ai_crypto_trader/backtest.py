@@ -170,10 +170,12 @@ def run_backtest(path: str | Path, settings: Settings | None = None) -> dict:
                 break
             if daily_realized.get(day, 0.0) <= -abs(settings.daily_loss_limit_usd):
                 break
-            amount = min(settings.position_size_usd, cash)
-            fee = amount * settings.entry_fee_pct / 100
+            amount = min(settings.position_size_usd, max(0.0, (cash - settings.network_fee_usd) / (1 + settings.entry_fee_pct / 100)))
+            swap_fee = amount * settings.entry_fee_pct / 100
+            network_fee = settings.network_fee_usd
+            fee = swap_fee + network_fee
             total_cost = amount + fee
-            if amount <= 0 or total_cost > cash:
+            if amount < 1.0 or total_cost > cash:
                 continue
             execution_price = market.price_usd * (1 + settings.slippage_pct / 100)
             quantity = amount / execution_price
@@ -184,7 +186,8 @@ def run_backtest(path: str | Path, settings: Settings | None = None) -> dict:
             positions[market.address] = {
                 "symbol": market.symbol, "quantity": quantity,
                 "entry_price": execution_price, "cost_basis": total_cost,
-                "entry_fee": fee, "opened_at": timestamp.isoformat(),
+                "entry_fee": fee, "entry_swap_fee": swap_fee, "entry_network_fee": network_fee,
+                "opened_at": timestamp.isoformat(),
                 "opened_at_dt": timestamp, "last_price": market.price_usd,
             }
 

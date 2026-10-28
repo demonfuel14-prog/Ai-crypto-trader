@@ -19,7 +19,7 @@ TOKENS_URL = "https://api.dexscreener.com/tokens/v1/solana/{addresses}"
 # single complete, paginated endpoint for every Solana mint/pool.
 DISCOVERY_QUERIES = (
     "pump", "meme", "dog", "cat", "frog", "inu",
-    "ai", "pepe", "solana", "moon", "trump", "bonk",
+    "ai", "pepe", "wojak", "moon", "trump", "bonk",
 )
 
 
@@ -215,12 +215,6 @@ class DexScreenerClient:
                     token_address = base.get("address")
                     if isinstance(token_address, str) and token_address.strip():
                         found.append(token_address.strip())
-                    quote_token = pair.get("quoteToken") if isinstance(pair.get("quoteToken"), dict) else {}
-                    quote_address = quote_token.get("address")
-                    # Include non-stable quote-side mints as candidates too; they will
-                    # be validated again against their own base-token pair on fetch.
-                    if isinstance(quote_address, str) and quote_address.strip():
-                        found.append(quote_address.strip())
                 source_counts["search_" + query] = len(found)
                 addresses.extend(found)
             except MarketDataError as exc:
@@ -229,7 +223,13 @@ class DexScreenerClient:
 
         if not any(source_counts.values()):
             raise MarketDataError("All Solana discovery sources are unavailable")
-        deduped = list(dict.fromkeys(addresses))
+        excluded_mints = {
+            "So11111111111111111111111111111111111111112",  # wrapped SOL
+            "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",  # USDC
+            "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",  # USDT
+            "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",  # JUP
+        }
+        deduped = [address for address in dict.fromkeys(addresses) if address not in excluded_mints]
         self._discovery_cache = (self._clock(), deduped, source_counts)
         self._last_source_counts = source_counts
         return deduped[:max_tokens] if max_tokens > 0 else []

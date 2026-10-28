@@ -37,6 +37,18 @@ def render_dashboard(data_dir):
             unrealized += pnl
             rows.append("<tr><td>{}</td><td>{}</td><td>USD {:,.8f}</td><td>USD {:,.2f}</td><td>USD {:,.2f}</td></tr>".format(
                 escape(str(p.get("symbol", address))), escape(str(address)), entry, value, pnl))
+    trade_rows = []
+    for trade in reversed(trades[-10:] if isinstance(trades, list) else []):
+        if not isinstance(trade, dict):
+            continue
+        side = escape(str(trade.get("side", "unknown")).upper())
+        symbol = escape(str(trade.get("symbol", "unknown")))
+        stamp = escape(str(trade.get("timestamp", "unknown")))
+        reason = escape(str(trade.get("reason", "—")))
+        pnl = float(trade.get("realized_pnl", 0) or 0)
+        fee = float(trade.get("fee_usd", 0) or 0)
+        trade_rows.append("<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>USD {:,.2f}</td><td>USD {:,.2f}</td></tr>".format(
+            stamp, side, symbol, reason, pnl, fee))
     error = runtime.get("error")
     error_html = ('<p class="error"><b>Latest error:</b> {}</p>'.format(escape(str(error))) if error else '<p class="good">No error reported by the latest cycle.</p>')
     status = escape(str(runtime.get("process_status", "Not started")))
@@ -72,6 +84,7 @@ section{margin-top:24px}footer{margin-top:28px;color:#9eaccb;font-size:.9rem}
 <p><b>Data freshness:</b> FRESHNESS</p><p><b>Validation diagnostics:</b> DIAGNOSTICS</p>ERROR</div></section>
 <section><h2>Open paper positions</h2><table><thead><tr><th>Symbol</th><th>Token address</th><th>Entry price</th><th>Market value estimate</th><th>Unrealized P&amp;L estimate</th></tr></thead>
 <tbody>ROWS</tbody></table></section>
+<section><h2>Recent paper activity</h2><table><thead><tr><th>Timestamp</th><th>Side</th><th>Symbol</th><th>Reason</th><th>Realized P&amp;L</th><th>Fee estimate</th></tr></thead><tbody>TRADE_ROWS</tbody></table></section>
 <footer>Quotes are provider snapshots, not guaranteed real-time data. This dashboard cannot place orders, change risk limits, or enable live trading. Stop the agent in its terminal with Ctrl+C.</footer>
 </main></body></html>"""
     replacements = {
@@ -81,6 +94,7 @@ section{margin-top:24px}footer{margin-top:28px;color:#9eaccb;font-size:.9rem}
         "UPDATED": updated, "SCAN": scan, "MARKETS": metrics["markets"],
         "ENTRIES": metrics["entries"], "EXITS": metrics["exits"], "FRESHNESS": freshness,
         "DIAGNOSTICS": diagnostics, "ERROR": error_html, "ROWS": "".join(rows) or '<tr><td colspan="5" class="muted">No open positions.</td></tr>',
+        "TRADE_ROWS": "".join(trade_rows) or '<tr><td colspan="6" class="muted">No paper trades recorded.</td></tr>',
     }
     for key, value in replacements.items():
         body = body.replace(key, value)

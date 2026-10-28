@@ -15,6 +15,7 @@ from ai_crypto_trader.backtest import run_backtest
 from ai_crypto_trader.config import Settings
 from ai_crypto_trader.dashboard import start_dashboard
 from ai_crypto_trader.engine import TradingEngine, write_runtime_status
+from ai_crypto_trader.evaluation import run_parameter_robustness, run_walk_forward
 from ai_crypto_trader.paper_trader import PaperTrader
 
 
@@ -23,6 +24,8 @@ def main() -> int:
     parser.add_argument("--once", action="store_true", help="run exactly one market scan and exit")
     parser.add_argument("--show-status", action="store_true", help="print portfolio status and exit")
     parser.add_argument("--backtest", metavar="JSONL_PATH", help="replay timestamped market snapshots without network access")
+    parser.add_argument("--walk-forward", metavar="JSONL_PATH", help="run chronological out-of-sample validation folds")
+    parser.add_argument("--robustness", metavar="JSONL_PATH", help="compare nearby score/liquidity thresholds")
     parser.add_argument("--dashboard", action="store_true", help="serve a read-only local dashboard at http://127.0.0.1:8765")
     parser.add_argument("--dashboard-port", type=int, default=8765, help="local dashboard port (default: 8765)")
     args = parser.parse_args()
@@ -33,6 +36,14 @@ def main() -> int:
         settings = Settings.from_env()
         if args.backtest:
             report = run_backtest(args.backtest, settings)
+            print(json.dumps(report, indent=2, allow_nan=False))
+            return 0
+        if args.walk_forward:
+            report = run_walk_forward(args.walk_forward, settings)
+            print(json.dumps(report, indent=2, allow_nan=False))
+            return 0
+        if args.robustness:
+            report = run_parameter_robustness(args.robustness, settings)
             print(json.dumps(report, indent=2, allow_nan=False))
             return 0
         trader = PaperTrader(settings.data_dir, settings.starting_balance,

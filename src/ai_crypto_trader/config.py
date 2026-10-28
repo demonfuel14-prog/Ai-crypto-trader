@@ -33,10 +33,12 @@ class Settings:
     starting_balance: float = 100.0
     position_size_usd: float = 10.0
     max_open_positions: int = 0
-    min_liquidity_usd: float = 20000.0
-    min_volume_24h_usd: float = 15000.0
-    min_pair_age_minutes: float = 60.0
-    min_score: float = 65.0
+    min_liquidity_usd: float = 10000.0
+    min_volume_24h_usd: float = 5000.0
+    min_pair_age_minutes: float = 15.0
+    min_score: float = 55.0
+    max_discovery_tokens: int = 180
+    reentry_cooldown_minutes: float = 30.0
     stop_loss_pct: float = 10.0
     take_profit_pct: float = 20.0
     daily_loss_limit_usd: float = 5.0
@@ -58,10 +60,12 @@ class Settings:
             starting_balance=_float("TRADER_STARTING_BALANCE", 100.0),
             position_size_usd=_float("TRADER_POSITION_SIZE_USD", 10.0),
             max_open_positions=_int("TRADER_MAX_OPEN_POSITIONS", 0),
-            min_liquidity_usd=_float("TRADER_MIN_LIQUIDITY_USD", 20000.0),
-            min_volume_24h_usd=_float("TRADER_MIN_VOLUME_24H_USD", 15000.0),
-            min_pair_age_minutes=_float("TRADER_MIN_PAIR_AGE_MINUTES", 60.0),
-            min_score=_float("TRADER_MIN_SCORE", 65.0),
+            min_liquidity_usd=_float("TRADER_MIN_LIQUIDITY_USD", 10000.0),
+            min_volume_24h_usd=_float("TRADER_MIN_VOLUME_24H_USD", 5000.0),
+            min_pair_age_minutes=_float("TRADER_MIN_PAIR_AGE_MINUTES", 15.0),
+            min_score=_float("TRADER_MIN_SCORE", 55.0),
+            max_discovery_tokens=_int("TRADER_MAX_DISCOVERY_TOKENS", 180),
+            reentry_cooldown_minutes=_float("TRADER_REENTRY_COOLDOWN_MINUTES", 30.0),
             stop_loss_pct=_float("TRADER_STOP_LOSS_PCT", 10.0),
             take_profit_pct=_float("TRADER_TAKE_PROFIT_PCT", 20.0),
             daily_loss_limit_usd=_float("TRADER_DAILY_LOSS_LIMIT_USD", 5.0),
@@ -79,6 +83,8 @@ class Settings:
             raise ValueError("TRADER_POLL_SECONDS must be at least 5 seconds")
         if settings.max_open_positions < 0:
             raise ValueError("TRADER_MAX_OPEN_POSITIONS must be 0 (balance-limited) or greater")
+        if settings.max_discovery_tokens < 1 or settings.max_discovery_tokens > 600:
+            raise ValueError("TRADER_MAX_DISCOVERY_TOKENS must be between 1 and 600")
         if settings.position_size_usd <= 0 or settings.starting_balance <= 0:
             raise ValueError("starting balance and position size must be positive")
         if settings.stop_loss_pct <= 0 or settings.take_profit_pct <= 0:

@@ -64,7 +64,8 @@ class TradingEngine:
             write_runtime_status(self.settings.data_dir, process_status="running",
                 scan_status="failed", markets=0, entries=0, exits=0, error=str(exc),
                 last_scan_at=observed_at,
-                data_freshness="No valid quotes returned; upstream freshness unavailable")
+                data_freshness="No valid quotes returned; upstream freshness unavailable",
+                diagnostics=getattr(self.client, "last_diagnostics", {}))
             return result
 
         by_address = {m.address: m for m in markets}
@@ -106,5 +107,6 @@ class TradingEngine:
             scan_status="successful", markets=len(markets), entries=entries, exits=exits,
             error=None, last_scan_at=observed_at,
             data_freshness=("Locally observed at " + observed_at +
-                "; provider quote timestamps unavailable, so upstream age cannot be verified"))
+                "; provider quote timestamps unavailable, so upstream age cannot be verified"),
+            diagnostics=getattr(self.client, "last_diagnostics", {}))
         return result

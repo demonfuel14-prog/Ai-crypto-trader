@@ -24,8 +24,8 @@ class RiskManager:
                   available_cash: float, daily_realized_pnl: float) -> RiskDecision:
         if market.address in open_positions:
             return RiskDecision(False, "position already open")
-        if len(open_positions) >= self.max_open_positions:
-            return RiskDecision(False, "maximum open positions reached")
+        if self.max_open_positions > 0 and len(open_positions) >= self.max_open_positions:
+            return RiskDecision(False, "configured maximum open positions reached")
         if daily_realized_pnl <= -abs(self.daily_loss_limit_usd):
             return RiskDecision(False, "daily realized loss limit reached")
         if market.price_usd <= 0 or market.liquidity_usd < self.min_liquidity_usd:

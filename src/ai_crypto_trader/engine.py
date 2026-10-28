@@ -27,7 +27,7 @@ def record_market_snapshot(data_dir, observed_at, markets):
         "markets": [asdict(market) for market in markets],
     }
     with path.open("a", encoding="utf-8") as handle:
-        handle.write(json.dumps(record, allow_nan=False, separators=(",", ":")) + "\\n")
+        handle.write(json.dumps(record, allow_nan=False, separators=(",", ":")) + "\n")
         handle.flush()
     # Bound disk use: once the file grows beyond 100 MiB, retain the newest 5,000 scans.
     if path.stat().st_size > 100 * 1024 * 1024:

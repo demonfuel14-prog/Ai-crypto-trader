@@ -161,8 +161,8 @@ ERROR
 <footer><span>ORBIT · Solana paper-trading research terminal</span><span>Quotes are provider snapshots, not guaranteed real-time data. No live trading.</span></footer>
 </main></div></body></html>"""
     replacements = {
-        "STATUS": status,
         "STATUSCLASS": status_class,
+        "STATUS": status,
         "CASHVAL": "USD " + format(cash, ",.2f"),
         "EQUITYVAL": "USD " + format(equity, ",.2f"),
         "EQUITYCLASS": equity_class,

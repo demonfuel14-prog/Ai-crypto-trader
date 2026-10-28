@@ -23,6 +23,8 @@ def render_dashboard(data_dir):
     runtime = _read(directory / "runtime_status.json")
     state = _read(directory / "paper_state.json")
     cash = float(state.get("cash", 0) or 0)
+    stop_loss_pct = float(runtime.get("stop_loss_pct", 10.0) or 10.0)
+    take_profit_pct = float(runtime.get("take_profit_pct", 20.0) or 20.0)
     positions = state.get("positions", {})
     trades = state.get("trades", [])
     closed_trades = [t for t in trades if isinstance(t, dict) and t.get("side") == "sell"] if isinstance(trades, list) else []
@@ -132,8 +134,6 @@ def render_dashboard(data_dir):
     equity = cash + market_value
     equity_change = equity - starting_balance
     equity_class = "positive" if equity_change >= 0 else "negative"
-    stop_loss_pct = float(runtime.get("stop_loss_pct", 10.0) or 10.0)
-    take_profit_pct = float(runtime.get("take_profit_pct", 20.0) or 20.0)
     chart_equities = equity_points[-100:] or [starting_balance]
     if not math.isclose(chart_equities[-1], equity, rel_tol=1e-8, abs_tol=1e-6):
         chart_equities.append(equity)
@@ -232,7 +232,7 @@ footer{display:flex;justify-content:space-between;gap:12px;margin-top:26px;paddi
 <div class="healthitem"><span>Markets received</span><b data-live="markets">MARKETS</b></div>
 <div class="healthitem"><span>Data freshness</span><b data-live="freshness">FRESHNESS</b></div>
 <div class="healthitem"><span>Stop loss / position</span><b data-live="risk-stop">RISKSTOP</b></div>
-<div class="healthitem"><span>Take profit / position</span><b data-live="risk-take">RIS TAKE</b></div>
+<div class="healthitem"><span>Take profit / position</span><b data-live="risk-take">RISKTAKE</b></div>
 <div class="healthitem"><span>Position size / max positions</span><b data-live="risk-size">RISKSIZE</b></div>
 <div class="healthitem"><span>Daily loss limit</span><b data-live="risk-daily">RISKDAILY</b></div>
 <div class="healthitem"><span>Entries this cycle</span><b data-live="entries">ENTRIES</b></div>
@@ -265,7 +265,8 @@ footer{display:flex;justify-content:space-between;gap:12px;margin-top:26px;paddi
         "WINRATE": format(win_rate, ".1f") + "%",
         "PROFITFACTOR": ("∞" if profit_factor == float("inf") else format(profit_factor, ".2f")),
         "FEESTOTAL": "USD " + format(fees_total, ",.2f"),
-        "DRAWDOWN": format(max_drawdown, ".2f") + "%",\n        "PNLCHART": pnl_chart,
+        "DRAWDOWN": format(max_drawdown, ".2f") + "%",
+        "PNLCHART": pnl_chart,
         "BRAINCLOSED": brain_closed,
         "BRAINSCORE": brain_score,
         "BRAINTUNING": brain_tuning,

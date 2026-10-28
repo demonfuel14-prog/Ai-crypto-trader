@@ -68,7 +68,7 @@ class BacktestTests(unittest.TestCase):
     def test_bundled_example_runs_with_default_settings(self):
         repo_root = Path(__file__).resolve().parents[1]
         report = run_backtest(repo_root / "examples" / "sample_snapshots.jsonl", Settings())
-        self.assertEqual(report["snapshots"], 2)
+        self.assertEqual(report["snapshots"], 10)
         self.assertEqual(report["closed_trade_count"], 1)
         self.assertGreater(report["realized_pnl"], 0)
 

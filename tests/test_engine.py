@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+from pathlib import Path
 from ai_crypto_trader.config import Settings
 from ai_crypto_trader.engine import TradingEngine
 from ai_crypto_trader.market_data import Market, MarketDataError
@@ -44,7 +45,7 @@ class EngineTests(unittest.TestCase):
             engine = TradingEngine(settings, trader, FakeClient([market()]))
             result = engine.cycle()
             self.assertIsNone(result["error"])
-            snapshot_path = __import__("pathlib").Path(tmp, "market_snapshots.jsonl")
+            snapshot_path = Path(tmp, "market_snapshots.jsonl")
             records = [json.loads(line) for line in snapshot_path.read_text(encoding="utf-8").splitlines()]
             self.assertEqual(len(records), 1)
             self.assertEqual(records[0]["markets"][0]["address"], "mintA")

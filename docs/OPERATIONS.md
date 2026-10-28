@@ -1,35 +1,60 @@
 # Windows Operations Guide
 
 ## First setup
+
 1. Install Python 3.11+ from python.org and enable the Python launcher.
-2. Clone the private repository from GitHub to a folder such as C:\Users\YOUR_USER\Projects\Ai-crypto-trader.
+2. Clone the private repository into a folder such as `C:\Users\YOUR_USER\Projects\Ai-crypto-trader`.
 3. Open PowerShell in that folder.
-4. Run: py -3 -m venv .venv
-5. Run: ..\.venv\Scripts\python.exe -m pip install -r requirements.txt
-6. Run: ..\.venv\Scripts\python.exe -m unittest discover -s tests -v
-7. Run one simulated cycle: ..\.venv\Scripts\python.exe main.py --once
-8. Check saved state: ..\.venv\Scripts\python.exe main.py --show-status
+4. Create the environment: `py -3 -m venv .venv`
+5. Install dependencies: `\.venv\Scripts\python.exe -m pip install -r requirements.txt`
+6. Run offline tests: `\.venv\Scripts\python.exe -m unittest discover -s tests -v`
+7. Run one simulated live-data cycle: `\.venv\Scripts\python.exe main.py --once`
+8. Inspect portfolio state: `\.venv\Scripts\python.exe main.py --show-status`
 
-You may also double-click run_windows.bat for continuous paper-only operation. It installs the small runtime dependency if needed. Use Ctrl+C to stop it.
+You may double-click `run_windows.bat` for continuous paper-only operation. Use Ctrl+C in its terminal to stop it. The agent stops when the PC sleeps, shuts down, or loses network access.
 
-## Historical replay
+## Local dashboard (Phase 6)
 
-Run the bundled, offline example dataset with:
+Start the continuous agent with a read-only dashboard:
+
+```powershell
+.\.venv\Scripts\python.exe main.py --dashboard
+```
+
+Open [http://127.0.0.1:8765](http://127.0.0.1:8765) in your browser. Choose a different local port with `--dashboard-port 8766`. The dashboard binds only to localhost, refreshes every five seconds, and cannot submit trades or change risk settings. Keep the terminal open; Ctrl+C stops the agent and dashboard. Dashboard metrics are estimates from the paper ledger and latest scan.
+
+## Historical replay and evaluation
+
+All evaluation modes below use local historical JSONL snapshots and do not call the live API or modify the persistent paper portfolio.
 
 ```powershell
 .\.venv\Scripts\python.exe main.py --backtest examples/sample_snapshots.jsonl
+.\.venv\Scripts\python.exe main.py --walk-forward examples/sample_snapshots.jsonl
+.\.venv\Scripts\python.exe main.py --robustness examples/sample_snapshots.jsonl
 ```
 
-Replay input is newline-delimited JSON. Every row must have a timezone-aware ISO-8601 `timestamp` and a `markets` array. Rows must be strictly increasing in time; malformed records and duplicate token addresses fail with an error. Backtest mode does not initialize or modify `data/paper_state.json`.
+Each input line must contain a timezone-aware ISO-8601 `timestamp` and a `markets` list. Timestamps must be strictly increasing. Walk-forward validation uses later chronological windows and starts each fold with a fresh virtual balance; the baseline heuristic is not trained on the warm-up window. Robustness runs nearby score and liquidity thresholds without promoting a winner. The bundled sample is intentionally tiny and is only an integration example, not evidence of a profitable strategy. Use a broad, representative, independently collected dataset before interpreting metrics.
 
 ## Configuration
-Copy .env.example to .env only if using a local environment loader in a future version; the current runner reads environment variables directly and does not automatically load .env. In PowerShell, set a variable for the current terminal with $env:TRADER_POLL_SECONDS = "60". Environment values are documented in .env.example. `TRADER_MIN_PAIR_AGE_MINUTES` defaults to `0` (no minimum-age filter); setting it above zero excludes pairs that are younger than the threshold or whose creation age cannot be verified. Future-dated pair timestamps are always rejected.
 
-## Files
-- data/paper_state.json — persistent virtual cash, positions, and trade ledger.
-- Console logs — cycle activity and upstream errors. Market-data requests use bounded retries, short in-memory caching, and request pacing.
-- Market-data defaults: 2 retries for transient errors, exponential backoff starting at 0.5 seconds, at least 0.25 seconds between requests, and a 15-second in-memory cache. These are configurable through the `TRADER_HTTP_*` and `TRADER_MARKET_CACHE_TTL_SECONDS` variables.
-- ROADMAP.md — authoritative next steps and status for future AI conversations.
+Copy `.env.example` to `.env` to customize settings. The app loads simple `TRADER_*=value` lines automatically; existing PowerShell environment variables take precedence. The loader is not a shell parser and rejects non-`TRADER_` keys. The `.env` file is ignored by Git. Example:
+
+```powershell
+Copy-Item .env.example .env
+notepad .env
+```
+
+`TRADER_MIN_PAIR_AGE_MINUTES` defaults to `0` (no minimum-age filter). If set above zero, pairs younger than the threshold or with unverifiable creation age are excluded. Future-dated pair timestamps are always rejected. All settings are documented in `.env.example`.
+
+## Persistent files and data freshness
+
+- `data/paper_state.json` — virtual cash, open positions, and trade ledger. Back it up before manual repair; never delete it to troubleshoot without consent.
+- `data/runtime_status.json` — last scan status, counts, data-freshness caveat, and market validation diagnostics.
+- Console logs — entries, exits, and upstream failures.
+- Market-data defaults: two retries for transient errors, exponential backoff starting at 0.5 seconds, at least 0.25 seconds between network requests, and a 15-second process-local cache.
+
+The dashboard shows when this app observed its latest scan and explicitly states that the provider does not supply a quote timestamp through this adapter. Local observation time is **not** proof that upstream data is fresh. If a scan fails, the engine preserves the portfolio and reports the error rather than treating it as a zero-priced market.
 
 ## Safety
-This version has no wallet integration and does not submit blockchain transactions. Never share a seed phrase/private key. Local state files are ignored by Git. Do not delete data/paper_state.json to troubleshoot without first backing it up.
+
+This version has no wallet integration and does not submit blockchain transactions. Never share a seed phrase/private key. Local state files are ignored by Git. The dashboard is read-only and binds to loopback. Paper fills cannot reproduce all on-chain fees, latency, MEV, failed transactions, or pool changes.

@@ -178,6 +178,9 @@ footer{display:flex;justify-content:space-between;gap:12px;margin-top:26px;paddi
 <div class="healthitem"><span>Data freshness</span><b>FRESHNESS</b></div>
 <div class="healthitem"><span>Entries this cycle</span><b>ENTRIES</b></div>
 <div class="healthitem"><span>Exits this cycle</span><b>EXITS</b></div>
+<div class="healthitem"><span>RugCheck reports checked</span><b>SECURITYCHECKS</b></div>
+<div class="healthitem"><span>RugCheck risk rejects</span><b>SECURITYREJECTED</b></div>
+<div class="healthitem"><span>RugCheck unavailable</span><b>SECURITYUNAVAILABLE</b></div>
 <div class="healthitem" style="grid-column:span 2"><span>Validation diagnostics</span><b>DIAGNOSTICS</b></div>
 </div>
 UNQUOTEDNOTICE
@@ -204,6 +207,9 @@ ERROR
         "UNQUOTEDNOTICE": unquoted_html,
         "UPDATED": updated, "SCAN": scan, "MARKETS": metrics["markets"],
         "ENTRIES": metrics["entries"], "EXITS": metrics["exits"],
+        "SECURITYCHECKS": escape(str(runtime.get("security_checks", 0))),
+        "SECURITYREJECTED": escape(str(runtime.get("security_rejected", 0))),
+        "SECURITYUNAVAILABLE": escape(str(runtime.get("security_unavailable", 0))),
         "FRESHNESS": freshness, "DIAGNOSTICS": diagnostics,
         "ERROR": error_html,
         "ROWS": "".join(rows) or '<tr><td colspan="4" class="sub" style="padding:22px">No open positions yet.</td></tr>',

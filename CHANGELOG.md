@@ -2,6 +2,14 @@
 
 All meaningful changes and validation results should be recorded here.
 
+## 2026-10-28 — Phase 2 market-data resilience
+- Added configurable request pacing (default 250 ms between network requests), 15-second in-memory successful-response cache, and bounded exponential retry backoff for transient transport errors, HTTP 429, and HTTP 5xx responses.
+- Ordinary client errors (for example HTTP 400) are not retried; failed responses are not cached.
+- Added tests for transient retries, cache reuse, and non-retryable client errors.
+- Added environment settings and operator documentation for retry, pacing, and cache behavior.
+- Validation status: GitHub Actions runs were triggered for the new code and tests; check the latest run before claiming this milestone fully passes.
+- Remaining: freshness visibility, stricter pair-age/data validation, and provider abstraction.
+
 ## 2026-10-28 — Phase 1 foundation
 - Added modular Python package: config, DexScreener market-data adapter, explainable strategy scoring, risk manager, persistent paper trader, and autonomous scan/manage cycle.
 - Added CLI flags for one-cycle paper smoke tests and portfolio status.

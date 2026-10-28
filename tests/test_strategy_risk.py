@@ -24,6 +24,27 @@ class StrategyRiskTests(unittest.TestCase):
         self.assertFalse(result.eligible)
         self.assertIn("liquidity below minimum", result.reasons)
 
+    def test_pair_younger_than_configured_minimum_is_rejected(self):
+        now_ms = 1_800_000_000_000
+        result = analyze_market(
+            market(pair_created_at_ms=now_ms - 2 * 60_000),
+            min_pair_age_minutes=5,
+            now_ms=now_ms,
+        )
+        self.assertFalse(result.eligible)
+        self.assertIn("pair younger than configured minimum age", result.reasons)
+
+    def test_minimum_age_rejects_unknown_pair_age(self):
+        result = analyze_market(market(pair_created_at_ms=None), min_pair_age_minutes=1)
+        self.assertFalse(result.eligible)
+        self.assertIn("pair rejected because minimum age cannot be verified", result.reasons)
+
+    def test_future_pair_timestamp_is_rejected(self):
+        now_ms = 1_800_000_000_000
+        result = analyze_market(market(pair_created_at_ms=now_ms + 1), now_ms=now_ms)
+        self.assertFalse(result.eligible)
+        self.assertIn("pair creation timestamp is in the future", result.reasons)
+
     def test_risk_prevents_duplicate_position(self):
         risk = RiskManager(25, 3, 50, 10, 20, 15000)
         result = risk.can_enter(market(), {"mintA": {}}, 100, 0)

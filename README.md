@@ -38,12 +38,12 @@ Replay requires timestamped JSONL snapshots in strict chronological order. Walk-
 
 ## Architecture
 
-- `market_data.py`: DexScreener discovery, Solana pair validation, pacing, retry/backoff, cache, rejection diagnostics.
-- `strategy.py` and `risk.py`: explainable baseline scoring and centralized entry/exit guardrails.
+- `market_data.py`: DexScreener discovery, Solana pair validation, pacing, retry/backoff, cache, rejection diagnostics, and available 5m/1h/6h/24h price/volume/transaction signals plus liquidity, market cap and FDV metadata.
+- `strategy.py` and `risk.py`: explainable multi-timeframe heuristic scoring, minimum pair-age checks, extreme 5m spike avoidance, and centralized entry/exit guardrails.
 - `paper_trader.py`: persistent virtual portfolio, estimated fees/slippage, atomic writes, ledger validation and accounting invariants.
 - `engine.py`: autonomous scan/analyze/manage/record loop and runtime diagnostics.
 - `backtest.py` and `evaluation.py`: chronological replay, walk-forward validation, parameter sensitivity.
-- `dashboard.py`: local read-only monitoring UI.
+- `dashboard.py`: local read-only monitoring UI with closed-trade count, win rate, profit factor, estimated fees, recorded-equity drawdown, and missing-position-quote warnings.
 - `envfile.py` and `.env.example`: safe local configuration.
 - `tests/`: offline tests that do not require the live API.
 
@@ -51,4 +51,4 @@ See [ROADMAP.md](ROADMAP.md), [CHANGELOG.md](CHANGELOG.md), and [docs/OPERATIONS
 
 ## Important limitations
 
-The API does not expose quote timestamps through this adapter, so upstream freshness cannot be proven. Strategy scores are heuristics. Simulated fills cannot reproduce on-chain execution, MEV, failed transactions, or all pool-level slippage. Live trading is out of scope unless explicitly requested and separately reviewed.
+The API does not expose quote timestamps through this adapter, so upstream freshness cannot be proven. The default entry gates are deliberately stricter (at least 60 minutes of verifiable pair age, $20k liquidity, $15k 24h volume, and score 65). Held token mints are included in each market request so position monitoring is not limited to current discovery results; if a held token has no usable quote, the dashboard warns and the last mark remains stale rather than fabricating a price. The agent currently uses deterministic heuristics, not a trained AI model, and it only consumes fields available through the configured provider; it does not yet verify holder concentration, mint/freeze authority, LP lock status, or every on-chain risk signal. Strategy scores are heuristics. Simulated fills cannot reproduce on-chain execution, MEV, failed transactions, or all pool-level slippage. Live trading is out of scope unless explicitly requested and separately reviewed.

@@ -2,6 +2,14 @@
 
 All meaningful changes and validation results should be recorded here.
 
+## 2026-10-28 — Phase 4 first historical replay
+- Added a deterministic JSONL replay runner with timezone-aware, strictly increasing timestamps and market input validation.
+- Replay reports closed trades, realized PnL, win rate, profit factor, estimated fees, max drawdown, average hold time, and ending equity estimate.
+- Added CLI mode `main.py --backtest examples/sample_snapshots.jsonl`; it does not initialize or modify the paper portfolio state.
+- Added a small example dataset and four offline replay tests.
+- Validation: GitHub Actions run 40629085285 passed 30 tests on Python 3.11 and 3.12; CLI integration run 40629097905 passed.
+- Remaining: walk-forward validation, parameter robustness, data-gap analysis, and more detailed accounting tests. Replay output is not a profitability guarantee.
+
 ## 2026-10-28 — Phase 3 paper-ledger hardening
 - Added strict persisted-state validation for expected schemas, finite numbers, positive prices/quantities, non-negative costs, and matching position keys.
 - Added a ledger invariant: cash plus open-position cost basis must equal starting balance plus realized PnL within rounding tolerance.

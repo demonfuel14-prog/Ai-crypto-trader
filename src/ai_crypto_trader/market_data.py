@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from typing import Any
 import logging
+import math
 import requests
 
 log = logging.getLogger(__name__)
@@ -30,8 +31,8 @@ class MarketDataError(RuntimeError):
 def _number(value: Any, default: float = 0.0) -> float:
     try:
         result = float(value)
-        return result if result >= 0 and result == result else default
-    except (TypeError, ValueError):
+        return result if math.isfinite(result) and result >= 0 else default
+    except (TypeError, ValueError, OverflowError):
         return default
 
 
@@ -67,10 +68,7 @@ class DexScreenerClient:
     def fetch_markets(self, max_tokens: int = 30) -> list[Market]:
         if max_tokens < 1:
             return []
-        try:
-            addresses = self.discover_addresses()[:max_tokens]
-        except MarketDataError:
-            raise
+        addresses = self.discover_addresses()[:max_tokens]
         markets: list[Market] = []
         for address in addresses:
             try:
@@ -86,7 +84,10 @@ class DexScreenerClient:
                 if not isinstance(pair, dict) or pair.get("chainId") != "solana":
                     continue
                 base = pair.get("baseToken") if isinstance(pair.get("baseToken"), dict) else {}
-                quote = pair.get("quoteToken") if isinstance(pair.get("quoteToken"), dict) else {}
+                if base.get("address") != address:
+                    # The token profile identifies the token being researched. Avoid
+                    # assigning a quote token the base token's symbol/price by mistake.
+                    continue
                 price = _number(pair.get("priceUsd"))
                 liquidity = pair.get("liquidity") if isinstance(pair.get("liquidity"), dict) else {}
                 volume = pair.get("volume") if isinstance(pair.get("volume"), dict) else {}
@@ -95,14 +96,11 @@ class DexScreenerClient:
                 buys = int(_number(h24.get("buys")))
                 sells = int(_number(h24.get("sells")))
                 pair_address = pair.get("pairAddress")
-                token_address = base.get("address")
-                if not price or not pair_address or not token_address:
-                    continue
-                if token_address != address and quote.get("address") != address:
+                if not price or not isinstance(pair_address, str) or not pair_address:
                     continue
                 candidates.append(Market(
                     address=address,
-                    pair_address=str(pair_address),
+                    pair_address=pair_address,
                     symbol=str(base.get("symbol") or "UNKNOWN")[:32],
                     name=str(base.get("name") or "Unknown token")[:80],
                     price_usd=price,

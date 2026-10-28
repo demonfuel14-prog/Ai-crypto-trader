@@ -152,7 +152,7 @@ def render_dashboard(data_dir):
         ).format(zero_y, zero_y, pnl_fill, pnl_path, "#53dfaa" if equity_change >= 0 else "#ff7f96")
     body = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="refresh" content="5">
+
 <meta name="theme-color" content="#080d18">
 <title>Orbit | Solana Paper Trader</title>
 <style>

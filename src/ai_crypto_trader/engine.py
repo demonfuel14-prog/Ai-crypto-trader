@@ -177,7 +177,21 @@ class TradingEngine:
             except (TypeError, ValueError):
                 continue
         now = datetime.now(timezone.utc)
-        for score, market, reasons in ranked:
+        previous_status = {}
+        status_path = Path(self.settings.data_dir) / "runtime_status.json"
+        try:
+            previous_status = json.loads(status_path.read_text(encoding="utf-8"))
+            if not isinstance(previous_status, dict):
+                previous_status = {}
+        except (OSError, json.JSONDecodeError):
+            pass
+        candidate_offset = int(previous_status.get("candidate_offset", 0) or 0)
+        if ranked:
+            candidate_offset %= len(ranked)
+            ranked_for_entry = ranked[candidate_offset:] + ranked[:candidate_offset]
+        else:
+            ranked_for_entry = []
+        for score, market, reasons in ranked_for_entry:
             last_exit = recent_sell_times.get(market.address)
             if last_exit is not None and (now - last_exit).total_seconds() < cooldown_seconds:
                 log.info("PAPER SKIP %s: re-entry cooldown active", market.symbol)

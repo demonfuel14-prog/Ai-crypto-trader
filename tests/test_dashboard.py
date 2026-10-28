@@ -54,6 +54,28 @@ class DashboardTests(unittest.TestCase):
             self.assertIn("5.00%", html)
             self.assertIn("USD 1.00", html)
 
+    def test_dashboard_renders_adaptive_brain_values_without_placeholders(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "adaptive_brain.json").write_text(json.dumps({
+                "active_min_score": 65.0,
+                "open_entries": {},
+                "closed_trades": [],
+                "events": [],
+                "last_analysis": {
+                    "closed_trades": 7,
+                    "active_min_score": 65.0,
+                    "tuning_status": "learning; need 33 more closed trades before testing changes",
+                    "insights": [],
+                },
+            }), encoding="utf-8")
+            html = render_dashboard(tmp)
+            self.assertIn("Closed trades learned</span><b>7</b>", html)
+            self.assertIn("Active entry score threshold</span><b>65.0</b>", html)
+            self.assertIn("need 33 more closed trades", html)
+            for placeholder in ("BRAINCLOSED", "BRAINSCORE", "BRAINTUNING", "BRAININSIGHTS"):
+                self.assertNotIn(placeholder, html)
+            self.assertNotIn(r"\\n<div", html)
+
     def test_dashboard_rejects_non_localhost_binding(self):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaisesRegex(ValueError, "localhost"):

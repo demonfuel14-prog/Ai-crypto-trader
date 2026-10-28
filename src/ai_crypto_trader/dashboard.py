@@ -102,8 +102,16 @@ def render_dashboard(data_dir):
     metrics = {k: escape(str(runtime.get(k, "—"))) for k in ("markets", "entries", "exits")}
     diagnostics = escape(json.dumps(runtime.get("diagnostics", {}), sort_keys=True))
     brain = runtime.get("adaptive_brain", {})
-    if not isinstance(brain, dict):
-        brain = {}
+    if not isinstance(brain, dict) or not brain:
+        # Fall back to the persisted brain file so the dashboard can still render
+        # useful values before the first fresh runtime-status write.
+        persisted_brain = _read(directory / "adaptive_brain.json")
+        analysis = persisted_brain.get("last_analysis", {})
+        brain = dict(analysis) if isinstance(analysis, dict) else {}
+        brain.setdefault("closed_trades", len(persisted_brain.get("closed_trades", [])))
+        brain.setdefault("active_min_score", persisted_brain.get("active_min_score", "—"))
+        brain.setdefault("tuning_status", "Waiting for first completed paper trade")
+        brain.setdefault("insights", [])
     brain_closed = escape(str(brain.get("closed_trades", 0)))
     brain_score = escape(str(brain.get("active_min_score", "—")))
     brain_tuning = escape(str(brain.get("tuning_status", "Waiting for first completed paper trade")))
@@ -182,7 +190,14 @@ footer{display:flex;justify-content:space-between;gap:12px;margin-top:26px;paddi
 <div class="panel tablewrap"><table><thead><tr><th>Asset / mint</th><th>Entry price</th><th>Market value</th><th>Unrealized P&amp;L</th></tr></thead><tbody>ROWS</tbody></table></div>
 <div class="sectionhead" id="activity"><div><h2>Recent paper activity</h2><p>Latest paper orders recorded by the strategy.</p></div><span class="count">LAST 12 EVENTS</span></div>
 <div class="panel tablewrap"><table><thead><tr><th>Timestamp</th><th>Side</th><th>Asset</th><th>Reason</th><th>Realized P&amp;L</th><th>Fee est.</th></tr></thead><tbody>RECENT_ACTIVITY</tbody></table></div>
-<div class="sectionhead" id="brain"><div><h2>Adaptive strategy brain</h2><p>Persistent trade memory and cautious score-threshold learning.</p></div><span class="count">PAPER LEARNING</span></div>\n<div class="healthgrid">\n<div class="healthitem"><span>Closed trades learned</span><b>BRAINCLOSED</b></div>\n<div class="healthitem"><span>Active entry score threshold</span><b>BRAINSCORE</b></div>\n<div class="healthitem" style="grid-column:span 2"><span>Learning / tuning status</span><b>BRAINTUNING</b></div>\n<div class="healthitem" style="grid-column:span 4"><span>Observed market-pattern outcomes (descriptive, not causal proof)</span><b>BRAININSIGHTS</b></div>\n</div>\n<div class="sectionhead" id="health"><div><h2>Runtime health</h2><p>Agent state and latest scan telemetry.</p></div><span class="count">REFRESHES EVERY 5 SEC</span></div>
+<div class="sectionhead" id="brain"><div><h2>Adaptive strategy brain</h2><p>Persistent trade memory and cautious score-threshold learning.</p></div><span class="count">PAPER LEARNING</span></div>
+<div class="healthgrid">
+<div class="healthitem"><span>Closed trades learned</span><b>BRAINCLOSED</b></div>
+<div class="healthitem"><span>Active entry score threshold</span><b>BRAINSCORE</b></div>
+<div class="healthitem" style="grid-column:span 2"><span>Learning / tuning status</span><b>BRAINTUNING</b></div>
+<div class="healthitem" style="grid-column:span 4"><span>Observed market-pattern outcomes (descriptive, not causal proof)</span><b>BRAININSIGHTS</b></div>
+</div>
+<div class="sectionhead" id="health"><div><h2>Runtime health</h2><p>Agent state and latest scan telemetry.</p></div><span class="count">REFRESHES EVERY 5 SEC</span></div>
 <div class="healthgrid">
 <div class="healthitem"><span>Last status update</span><b>UPDATED</b></div>
 <div class="healthitem"><span>Latest scan</span><b>SCAN</b></div>
@@ -217,6 +232,10 @@ ERROR
         "PROFITFACTOR": ("∞" if profit_factor == float("inf") else format(profit_factor, ".2f")),
         "FEESTOTAL": "USD " + format(fees_total, ",.2f"),
         "DRAWDOWN": format(max_drawdown, ".2f") + "%",
+        "BRAINCLOSED": brain_closed,
+        "BRAINSCORE": brain_score,
+        "BRAINTUNING": brain_tuning,
+        "BRAININSIGHTS": brain_insights,
         "UNQUOTEDNOTICE": unquoted_html,
         "UPDATED": updated, "SCAN": scan, "MARKETS": metrics["markets"],
         "ENTRIES": metrics["entries"], "EXITS": metrics["exits"],

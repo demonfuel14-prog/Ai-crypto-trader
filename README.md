@@ -1,50 +1,54 @@
 # Ai-crypto-trader
 
-An independent, Windows-friendly Solana market research and paper-trading agent. This repository is separate from `ai-meme-coin-sniper`.
+An independent, Windows-friendly Solana market research and autonomous **paper-trading** agent. This repository is separate from `ai-meme-coin-sniper`.
 
-## Safety status
+## Safety
 
-**Paper trading only.** No wallet integration, private keys, signing, or real-money execution is implemented. Market data is untrusted and may be stale or incomplete. Profitability is not guaranteed.
+**Paper trading only.** There is no wallet integration, private-key handling, signing, or real-money execution. Never place secrets or seed phrases in this repository. Market data can be stale or incomplete; profitability is not guaranteed.
 
-## Quick start (Windows)
+## Windows quick start
 
-1. Install Python 3.11 or newer.
-2. Clone this repository and open its folder in PowerShell.
-3. Run `py -3 -m venv .venv`
-4. Install dependencies with `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`
-5. Run offline tests with `.\.venv\Scripts\python.exe -m unittest discover -s tests -v`
-6. Run `.\.venv\Scripts\python.exe main.py --once` for one paper-only cycle, or `.\.venv\Scripts\python.exe main.py` for continuous scanning.
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe main.py --once
+.\.venv\Scripts\python.exe main.py --show-status
+```
 
-The default data directory is `data/`. It is created automatically. `Ctrl+C` stops the loop cleanly. Never put secrets in source control.
+Run continuously with `\.venv\Scripts\python.exe main.py`, or double-click `run_windows.bat`. Stop with Ctrl+C. The process runs only while your PC and terminal process are on.
 
-## Historical replay/backtesting
+## Local dashboard
 
-A deterministic JSONL replay mode is available without network access and does not touch the paper portfolio state:
+```powershell
+.\.venv\Scripts\python.exe main.py --dashboard
+```
+
+Open [http://127.0.0.1:8765](http://127.0.0.1:8765). The read-only dashboard refreshes every five seconds and shows paper mode, cash/equity, open positions, PnL estimates, last scan status, errors, data-freshness caveats, and market validation diagnostics. It cannot place trades or bypass risk controls. It binds only to localhost.
+
+## Historical replay and evaluation
 
 ```powershell
 .\.venv\Scripts\python.exe main.py --backtest examples/sample_snapshots.jsonl
+.\.venv\Scripts\python.exe main.py --walk-forward examples/sample_snapshots.jsonl
+.\.venv\Scripts\python.exe main.py --robustness examples/sample_snapshots.jsonl
 ```
 
-The input is one JSON object per line with a timezone-aware `timestamp` and a `markets` array. Each market needs `address`, `pair_address`, `symbol`, `name`, `price_usd`, `liquidity_usd`, `volume_24h_usd`, `buys_24h`, `sells_24h`, and optional `pair_created_at_ms`. Snapshots must be strictly chronological. The report includes closed trades, net realized PnL, win rate, profit factor, estimated fees, drawdown, and hold time. Replay quality depends on the coverage and accuracy of the supplied snapshots; it is not evidence of future profitability.
+Replay requires timestamped JSONL snapshots in strict chronological order. Walk-forward runs successive later windows with fresh simulated balances; robustness compares nearby score/liquidity thresholds. These tools use supplied data only, do not alter the live paper ledger, and do not prove profitability. The bundled example is a smoke-test fixture, not a meaningful performance sample.
 
-## Current architecture
+## Architecture
 
-- `src/ai_crypto_trader/market_data.py`: DexScreener discovery, Solana pair validation, request pacing, bounded retry/backoff, and short-lived in-memory caching.
-- `src/ai_crypto_trader/strategy.py`: deterministic, explainable scoring rules and optional minimum pair-age filter.
-- `src/ai_crypto_trader/risk.py`: entry/exit sizing and guardrails.
-- `src/ai_crypto_trader/paper_trader.py`: persistent simulated portfolio, trade ledger, strict state validation, and accounting invariants.
-- `src/ai_crypto_trader/engine.py`: scan/analyze/manage/record cycle.
-- `src/ai_crypto_trader/backtest.py`: chronological JSONL replay and performance metrics.
-- `src/ai_crypto_trader/config.py`: environment-backed configuration.
-- `tests/`: offline unit tests; no live API required to run tests.
+- `market_data.py`: DexScreener discovery, Solana pair validation, pacing, retry/backoff, cache, rejection diagnostics.
+- `strategy.py` and `risk.py`: explainable baseline scoring and centralized entry/exit guardrails.
+- `paper_trader.py`: persistent virtual portfolio, estimated fees/slippage, atomic writes, ledger validation and accounting invariants.
+- `engine.py`: autonomous scan/analyze/manage/record loop and runtime diagnostics.
+- `backtest.py` and `evaluation.py`: chronological replay, walk-forward validation, parameter sensitivity.
+- `dashboard.py`: local read-only monitoring UI.
+- `envfile.py` and `.env.example`: safe local configuration.
+- `tests/`: offline tests that do not require the live API.
 
-## Roadmap and handoff
+See [ROADMAP.md](ROADMAP.md), [CHANGELOG.md](CHANGELOG.md), and [docs/OPERATIONS.md](docs/OPERATIONS.md). GitHub Actions tests Python 3.11 and 3.12; local Windows endpoint behavior still needs a smoke test.
 
-The canonical cross-conversation roadmap is [`ROADMAP.md`](ROADMAP.md). Every AI continuing this project should read `README.md`, `ROADMAP.md`, and `docs/DECISIONS.md` first, then inspect the current repository and test results before editing. Update `ROADMAP.md` and `CHANGELOG.md` with every meaningful change, test result, known issue, and next action.
+## Important limitations
 
-## Important operating notes
-
-- The public market-data API can rate-limit, fail, or return malformed data. The client uses timeouts, request pacing, bounded retries, a short-lived cache, and response validation. A minimum pair-age filter is available but disabled by default to avoid automatically excluding new pairs.
-- Token scores are heuristics, not an AI guarantee or financial advice.
-- Paper fills are estimates and cannot fully reproduce on-chain execution, MEV, failed transactions, or live slippage.
-- Live execution is explicitly out of scope until separate security review, a secure signing design, and user approval.
+The API does not expose quote timestamps through this adapter, so upstream freshness cannot be proven. Strategy scores are heuristics. Simulated fills cannot reproduce on-chain execution, MEV, failed transactions, or all pool-level slippage. Live trading is out of scope unless explicitly requested and separately reviewed.

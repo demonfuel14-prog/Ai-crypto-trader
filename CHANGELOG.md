@@ -6,8 +6,8 @@ All meaningful changes and validation results should be recorded here.
 - Added a deterministic JSONL replay runner with timezone-aware, strictly increasing timestamps and market input validation.
 - Replay reports closed trades, realized PnL, win rate, profit factor, estimated fees, max drawdown, average hold time, and ending equity estimate.
 - Added CLI mode `main.py --backtest examples/sample_snapshots.jsonl`; it does not initialize or modify the paper portfolio state.
-- Added a small example dataset and four offline replay tests.
-- Validation: GitHub Actions run 40629085285 passed 30 tests on Python 3.11 and 3.12; CLI integration run 40629097905 passed.
+- Added a small example dataset and five offline replay tests, including a regression test that runs the bundled dataset with default settings.
+- Validation: GitHub Actions run 40629250950 passed 31 tests on Python 3.11 and 3.12; CLI integration run 40629097905 passed.
 - Remaining: walk-forward validation, parameter robustness, data-gap analysis, and more detailed accounting tests. Replay output is not a profitability guarantee.
 
 ## 2026-10-28 — Phase 3 paper-ledger hardening

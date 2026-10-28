@@ -47,8 +47,13 @@ class TradingEngine:
         for market in markets:
             if market.address in exited_this_cycle:
                 continue
-            analysis = analyze_market(market, self.settings.min_liquidity_usd,
-                                      self.settings.min_volume_24h_usd, self.settings.min_score)
+            analysis = analyze_market(
+                market,
+                self.settings.min_liquidity_usd,
+                self.settings.min_volume_24h_usd,
+                self.settings.min_score,
+                self.settings.min_pair_age_minutes,
+            )
             if analysis.eligible:
                 ranked.append((analysis.score, market, analysis.reasons))
         ranked.sort(key=lambda item: item[0], reverse=True)

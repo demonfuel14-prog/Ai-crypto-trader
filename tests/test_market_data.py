@@ -100,6 +100,33 @@ class MarketDataTests(unittest.TestCase):
         self.assertEqual(client.last_diagnostics["rejected_pairs"], 1)
         self.assertEqual(client.last_diagnostics["token_requests"], 1)
 
+    def test_market_requests_are_batched_at_thirty_mints(self):
+        addresses = [f"mint{i}" for i in range(31)]
+        pair_list = [
+            {"chainId": "solana", "baseToken": {"address": address, "symbol": "TEST", "name": "Test"},
+             "pairAddress": "pair" + str(i), "priceUsd": "1",
+             "liquidity": {"usd": 12000}, "volume": {"h24": 6000},
+             "txns": {"h24": {"buys": 10, "sells": 5}}}
+            for i, address in enumerate(addresses)
+        ]
+        session = Mock()
+        def get(url, **kwargs):
+            if url.endswith("/token-profiles/latest/v1"):
+                return Response([{"chainId": "solana", "tokenAddress": address} for address in addresses])
+            if "/tokens/v1/solana/" in url:
+                requested = set(url.rsplit("/", 1)[1].split(","))
+                return Response({"pairs": [pair for pair in pair_list if pair["baseToken"]["address"] in requested]})
+            if "/latest/dex/search?" in url:
+                return Response({"pairs": []})
+            return Response([])
+        session.get.side_effect = get
+        client = DexScreenerClient(session=session, min_request_interval_seconds=0)
+        markets = client.fetch_markets(max_tokens=31)
+        self.assertEqual(len(markets), 31)
+        self.assertEqual(client.last_diagnostics["token_requests"], 2)
+        batch_urls = [call.args[0] for call in session.get.call_args_list if "/tokens/v1/solana/" in call.args[0]]
+        self.assertEqual([len(url.rsplit("/", 1)[1].split(",")) for url in batch_urls], [30, 1])
+
     def test_non_retryable_client_error_is_not_retried(self):
         session = Mock()
         session.get.return_value = Response({}, status=400)

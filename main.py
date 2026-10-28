@@ -70,7 +70,7 @@ def main() -> int:
             print(json.dumps(report, indent=2, allow_nan=False))
             return 0
         trader = PaperTrader(settings.data_dir, settings.starting_balance,
-                             settings.entry_fee_pct, settings.exit_fee_pct, settings.slippage_pct)
+                             settings.entry_fee_pct, settings.exit_fee_pct, settings.slippage_pct, settings.network_fee_usd)
         if args.show_status:
             print(json.dumps(trader.summary(), indent=2, allow_nan=False))
             return 0

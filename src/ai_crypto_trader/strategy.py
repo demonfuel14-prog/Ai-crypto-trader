@@ -20,18 +20,19 @@ def analyze_market(market: Market, min_liquidity: float = 20000,
                    min_pair_age_minutes: float = 60, now_ms: int | None = None) -> Analysis:
     score = 0.0
     reasons: list[str] = []
+
     if market.price_usd > 0:
         score += 5
         reasons.append("valid positive quoted price")
 
     if market.liquidity_usd >= min_liquidity:
-        score += 25
+        score += 15
         reasons.append("liquidity meets minimum")
     else:
         reasons.append("liquidity below minimum")
 
     if market.volume_24h_usd >= min_volume:
-        score += 15
+        score += 10
         reasons.append("24h volume meets minimum")
     else:
         reasons.append("24h volume below minimum")
@@ -66,6 +67,17 @@ def analyze_market(market: Market, min_liquidity: float = 20000,
         score += 5
         reasons.append("1h buy pressure positive")
 
+    total5 = market.buys_5m + market.sells_5m
+    if market.volume_5m_usd > 0 and total5 >= 3:
+        score += 5
+        reasons.append("5m volume and transaction activity present")
+    else:
+        reasons.append("limited or unavailable 5m activity data")
+
+    if total5 and market.buys_5m / total5 >= 0.55:
+        score += 5
+        reasons.append("5m buy pressure positive")
+
     if market.price_change_1h_pct > 0.5:
         score += 5
         reasons.append("1h momentum positive")
@@ -82,6 +94,13 @@ def analyze_market(market: Market, min_liquidity: float = 20000,
     elif market.price_change_5m_pct < -5:
         score -= 5
         reasons.append("5m momentum sharply negative")
+
+    if market.price_change_6h_pct > 0:
+        score += 5
+        reasons.append("6h trend positive")
+    elif market.price_change_6h_pct < -10:
+        score -= 5
+        reasons.append("6h trend sharply negative")
 
     if market.price_change_24h_pct > 0:
         score += 5
@@ -114,8 +133,7 @@ def analyze_market(market: Market, min_liquidity: float = 20000,
                 reasons.append("pair younger than configured minimum age")
                 age_valid = False
 
-    # Avoid entering after an extreme five-minute candle even if the aggregate
-    # score is high. Price changes alone never qualify a token.
+    # Never enter after an extreme five-minute move, even when other metrics score well.
     spike_valid = market.price_change_5m_pct <= 15
     if not spike_valid:
         reasons.append("entry blocked by extreme 5m price spike")

@@ -13,7 +13,8 @@ if str(SRC) not in sys.path:
 
 from ai_crypto_trader.backtest import run_backtest
 from ai_crypto_trader.config import Settings
-from ai_crypto_trader.engine import TradingEngine
+from ai_crypto_trader.dashboard import start_dashboard
+from ai_crypto_trader.engine import TradingEngine, write_runtime_status
 from ai_crypto_trader.paper_trader import PaperTrader
 
 
@@ -22,8 +23,12 @@ def main() -> int:
     parser.add_argument("--once", action="store_true", help="run exactly one market scan and exit")
     parser.add_argument("--show-status", action="store_true", help="print portfolio status and exit")
     parser.add_argument("--backtest", metavar="JSONL_PATH", help="replay timestamped market snapshots without network access")
+    parser.add_argument("--dashboard", action="store_true", help="serve a read-only local dashboard at http://127.0.0.1:8765")
+    parser.add_argument("--dashboard-port", type=int, default=8765, help="local dashboard port (default: 8765)")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    server = None
+    settings = None
     try:
         settings = Settings.from_env()
         if args.backtest:
@@ -33,12 +38,19 @@ def main() -> int:
         trader = PaperTrader(settings.data_dir, settings.starting_balance,
                              settings.entry_fee_pct, settings.exit_fee_pct, settings.slippage_pct)
         if args.show_status:
-            print(trader.summary())
+            print(json.dumps(trader.summary(), indent=2, allow_nan=False))
             return 0
         engine = TradingEngine(settings, trader)
+        if args.once and args.dashboard:
+            parser.error("--once and --dashboard cannot be used together; dashboard mode is continuous")
         if args.once:
-            print(engine.cycle())
+            print(json.dumps(engine.cycle(), indent=2, allow_nan=False))
             return 0
+        if args.dashboard:
+            server = start_dashboard(settings.data_dir, port=args.dashboard_port)
+            logging.info("Read-only dashboard: http://127.0.0.1:%s", server.server_address[1])
+        write_runtime_status(settings.data_dir, process_status="running",
+                             scan_status="waiting", error=None)
         logging.info("Starting paper-only scan loop every %s seconds. Press Ctrl+C to stop.", settings.poll_seconds)
         while True:
             result = engine.cycle()
@@ -46,10 +58,21 @@ def main() -> int:
             time.sleep(settings.poll_seconds)
     except KeyboardInterrupt:
         logging.info("Shutdown requested; paper state has been persisted.")
+        if settings:
+            write_runtime_status(settings.data_dir, process_status="stopped", scan_status="stopped")
         return 0
     except (ValueError, OSError) as exc:
         logging.error("Startup failed: %s", exc)
+        if settings:
+            try:
+                write_runtime_status(settings.data_dir, process_status="error", scan_status="error", error=str(exc))
+            except OSError:
+                pass
         return 2
+    finally:
+        if server is not None:
+            server.shutdown()
+            server.server_close()
     return 0
 
 

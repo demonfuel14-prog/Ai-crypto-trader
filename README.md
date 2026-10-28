@@ -17,6 +17,16 @@ An independent, Windows-friendly Solana market research and paper-trading agent.
 
 The default data directory is `data/`. It is created automatically. `Ctrl+C` stops the loop cleanly. Never put secrets in source control.
 
+## Historical replay/backtesting
+
+A deterministic JSONL replay mode is available without network access and does not touch the paper portfolio state:
+
+```powershell
+.\\.venv\\Scripts\\python.exe main.py --backtest examples/sample_snapshots.jsonl
+```
+
+The input is one JSON object per line with a timezone-aware `timestamp` and a `markets` array. Each market needs `address`, `pair_address`, `symbol`, `name`, `price_usd`, `liquidity_usd`, `volume_24h_usd`, `buys_24h`, `sells_24h`, and optional `pair_created_at_ms`. Snapshots must be strictly chronological. The report includes closed trades, net realized PnL, win rate, profit factor, estimated fees, drawdown, and hold time. Replay quality depends on the coverage and accuracy of the supplied snapshots; it is not evidence of future profitability.
+
 ## Current architecture
 
 - `src/ai_crypto_trader/market_data.py`: DexScreener discovery, Solana pair validation, request pacing, bounded retry/backoff, and short-lived in-memory caching.
@@ -24,6 +34,7 @@ The default data directory is `data/`. It is created automatically. `Ctrl+C` sto
 - `src/ai_crypto_trader/risk.py`: entry/exit sizing and guardrails.
 - `src/ai_crypto_trader/paper_trader.py`: persistent simulated portfolio, trade ledger, strict state validation, and accounting invariants.
 - `src/ai_crypto_trader/engine.py`: scan/analyze/manage/record cycle.
+- `src/ai_crypto_trader/backtest.py`: chronological JSONL replay and performance metrics.
 - `src/ai_crypto_trader/config.py`: environment-backed configuration.
 - `tests/`: offline unit tests; no live API required to run tests.
 

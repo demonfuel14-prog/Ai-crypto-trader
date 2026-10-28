@@ -5,10 +5,10 @@
 2. Clone the private repository from GitHub to a folder such as C:\Users\YOUR_USER\Projects\Ai-crypto-trader.
 3. Open PowerShell in that folder.
 4. Run: py -3 -m venv .venv
-5. Run: .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-6. Run: .\.venv\Scripts\python.exe -m unittest discover -s tests -v
-7. Run one simulated cycle: .\.venv\Scripts\python.exe main.py --once
-8. Check saved state: .\.venv\Scripts\python.exe main.py --show-status
+5. Run: ..\.venv\Scripts\python.exe -m pip install -r requirements.txt
+6. Run: ..\.venv\Scripts\python.exe -m unittest discover -s tests -v
+7. Run one simulated cycle: ..\.venv\Scripts\python.exe main.py --once
+8. Check saved state: ..\.venv\Scripts\python.exe main.py --show-status
 
 You may also double-click run_windows.bat for continuous paper-only operation. It installs the small runtime dependency if needed. Use Ctrl+C to stop it.
 
@@ -17,7 +17,7 @@ You may also double-click run_windows.bat for continuous paper-only operation. I
 Run the bundled, offline example dataset with:
 
 ```powershell
-.\\.venv\\Scripts\\python.exe main.py --backtest examples/sample_snapshots.jsonl
+.\.venv\Scripts\python.exe main.py --backtest examples/sample_snapshots.jsonl
 ```
 
 Replay input is newline-delimited JSON. Every row must have a timezone-aware ISO-8601 `timestamp` and a `markets` array. Rows must be strictly increasing in time; malformed records and duplicate token addresses fail with an error. Backtest mode does not initialize or modify `data/paper_state.json`.

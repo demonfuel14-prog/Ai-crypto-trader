@@ -1,5 +1,12 @@
 # Changelog
 
+## Overnight $100 paper-readiness audit
+
+- Set defaults to a $100 paper balance, $10 position size, and $5 daily realized-loss entry lockout.
+- Added an explicit fresh-run command that archives prior ledger, brain, runtime status, and market snapshots before initializing a clean paper account.
+- Excluded closes without entry-feature memory from adaptive threshold tuning and added a positive tuning-path regression test.
+
+
 All meaningful changes and validation results should be recorded here.
 
 ## 2026-10-28 — Phase 2–6 reliability, evaluation, and monitoring

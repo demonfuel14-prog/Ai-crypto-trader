@@ -101,6 +101,18 @@ def render_dashboard(data_dir):
     freshness = escape(str(runtime.get("data_freshness", "Unknown")))
     metrics = {k: escape(str(runtime.get(k, "—"))) for k in ("markets", "entries", "exits")}
     diagnostics = escape(json.dumps(runtime.get("diagnostics", {}), sort_keys=True))
+    brain = runtime.get("adaptive_brain", {})
+    if not isinstance(brain, dict):
+        brain = {}
+    brain_closed = escape(str(brain.get("closed_trades", 0)))
+    brain_score = escape(str(brain.get("active_min_score", "—")))
+    brain_tuning = escape(str(brain.get("tuning_status", "Waiting for first completed paper trade")))
+    brain_insights = escape("; ".join(
+        "{}: {} trades, {:.1f}% win rate, {:.2f}% avg return".format(
+            item.get("pattern", "pattern"), int(item.get("sample_size", 0)),
+            float(item.get("win_rate_pct", 0)), float(item.get("avg_return_pct", 0)))
+        for item in brain.get("insights", [])[:3] if isinstance(item, dict)
+    ) or "Collecting trade outcomes; insights appear after at least five matching trades.")
     equity = cash + market_value
     equity_change = equity - float(state.get("starting_balance", 1000) or 1000)
     equity_class = "positive" if equity_change >= 0 else "negative"
@@ -170,7 +182,7 @@ footer{display:flex;justify-content:space-between;gap:12px;margin-top:26px;paddi
 <div class="panel tablewrap"><table><thead><tr><th>Asset / mint</th><th>Entry price</th><th>Market value</th><th>Unrealized P&amp;L</th></tr></thead><tbody>ROWS</tbody></table></div>
 <div class="sectionhead" id="activity"><div><h2>Recent paper activity</h2><p>Latest paper orders recorded by the strategy.</p></div><span class="count">LAST 12 EVENTS</span></div>
 <div class="panel tablewrap"><table><thead><tr><th>Timestamp</th><th>Side</th><th>Asset</th><th>Reason</th><th>Realized P&amp;L</th><th>Fee est.</th></tr></thead><tbody>RECENT_ACTIVITY</tbody></table></div>
-<div class="sectionhead" id="health"><div><h2>Runtime health</h2><p>Agent state and latest scan telemetry.</p></div><span class="count">REFRESHES EVERY 5 SEC</span></div>
+<div class="sectionhead" id="brain"><div><h2>Adaptive strategy brain</h2><p>Persistent trade memory and cautious score-threshold learning.</p></div><span class="count">PAPER LEARNING</span></div>\n<div class="healthgrid">\n<div class="healthitem"><span>Closed trades learned</span><b>BRAINCLOSED</b></div>\n<div class="healthitem"><span>Active entry score threshold</span><b>BRAINSCORE</b></div>\n<div class="healthitem" style="grid-column:span 2"><span>Learning / tuning status</span><b>BRAINTUNING</b></div>\n<div class="healthitem" style="grid-column:span 4"><span>Observed market-pattern outcomes (descriptive, not causal proof)</span><b>BRAININSIGHTS</b></div>\n</div>\n<div class="sectionhead" id="health"><div><h2>Runtime health</h2><p>Agent state and latest scan telemetry.</p></div><span class="count">REFRESHES EVERY 5 SEC</span></div>
 <div class="healthgrid">
 <div class="healthitem"><span>Last status update</span><b>UPDATED</b></div>
 <div class="healthitem"><span>Latest scan</span><b>SCAN</b></div>

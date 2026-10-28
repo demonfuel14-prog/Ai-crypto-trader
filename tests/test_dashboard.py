@@ -1,0 +1,37 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from ai_crypto_trader.dashboard import render_dashboard, start_dashboard
+
+
+class DashboardTests(unittest.TestCase):
+    def test_dashboard_is_read_only_and_shows_paper_status(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "paper_state.json").write_text(json.dumps({
+                "starting_balance": 1000, "cash": 975,
+                "positions": {"mintA": {"symbol": "<TEST>", "entry_price": 2,
+                    "quantity": 12, "last_price": 2.1, "cost_basis": 25}},
+                "trades": []
+            }), encoding="utf-8")
+            Path(tmp, "runtime_status.json").write_text(json.dumps({
+                "process_status": "running", "scan_status": "successful",
+                "markets": 3, "entries": 1, "exits": 0,
+                "data_freshness": "upstream age unavailable"
+            }), encoding="utf-8")
+            html = render_dashboard(tmp)
+            self.assertIn("PAPER MODE", html)
+            self.assertIn("running", html)
+            self.assertIn("upstream age unavailable", html)
+            self.assertIn("&lt;TEST&gt;", html)
+            self.assertIn("Open paper positions", html)
+
+    def test_dashboard_rejects_non_localhost_binding(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "localhost"):
+                start_dashboard(tmp, host="0.0.0.0")
+
+
+if __name__ == "__main__":
+    unittest.main()

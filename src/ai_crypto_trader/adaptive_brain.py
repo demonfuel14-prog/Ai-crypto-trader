@@ -7,6 +7,7 @@ threshold after a minimum sample and a chronological holdout check.
 from datetime import datetime, timezone
 import json
 import math
+import os
 from pathlib import Path
 import tempfile
 
@@ -62,7 +63,7 @@ class AdaptiveBrain:
     def _save(self):
         fd, name = tempfile.mkstemp(prefix="adaptive_brain_", suffix=".tmp", dir=self.path.parent)
         try:
-            with open(fd, "w", encoding="utf-8", closefd=True) as handle:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
                 json.dump(self.state, handle, indent=2, allow_nan=False)
                 handle.flush()
             Path(name).replace(self.path)

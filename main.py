@@ -1,5 +1,6 @@
 """Windows-friendly entry point. Default behavior is paper trading only."""
 import argparse
+import json
 import logging
 import sys
 import time
@@ -10,6 +11,7 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
+from ai_crypto_trader.backtest import run_backtest
 from ai_crypto_trader.config import Settings
 from ai_crypto_trader.engine import TradingEngine
 from ai_crypto_trader.paper_trader import PaperTrader
@@ -19,10 +21,15 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Solana paper-trading research agent (no live trading).")
     parser.add_argument("--once", action="store_true", help="run exactly one market scan and exit")
     parser.add_argument("--show-status", action="store_true", help="print portfolio status and exit")
+    parser.add_argument("--backtest", metavar="JSONL_PATH", help="replay timestamped market snapshots without network access")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     try:
         settings = Settings.from_env()
+        if args.backtest:
+            report = run_backtest(args.backtest, settings)
+            print(json.dumps(report, indent=2, allow_nan=False))
+            return 0
         trader = PaperTrader(settings.data_dir, settings.starting_balance,
                              settings.entry_fee_pct, settings.exit_fee_pct, settings.slippage_pct)
         if args.show_status:

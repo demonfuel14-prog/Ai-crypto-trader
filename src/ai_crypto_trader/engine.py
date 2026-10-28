@@ -24,6 +24,7 @@ class TradingEngine:
             return {"markets": 0, "entries": 0, "exits": 0, "error": str(exc)}
         by_address = {m.address: m for m in markets}
         exits = 0
+        exited_this_cycle: set[str] = set()
         # Monitor every open position that has a fresh quote.
         for address, position in list(self.trader.positions.items()):
             market = by_address.get(address)
@@ -33,10 +34,13 @@ class TradingEngine:
             reason = self.risk.exit_reason(float(position["entry_price"]), market.price_usd)
             if reason and self.trader.sell(address, market.price_usd, reason):
                 exits += 1
+                exited_this_cycle.add(address)
                 log.info("PAPER SELL %s: %s", position.get("symbol", address), reason)
         entries = 0
         ranked = []
         for market in markets:
+            if market.address in exited_this_cycle:
+                continue
             analysis = analyze_market(market, self.settings.min_liquidity_usd,
                                       self.settings.min_volume_24h_usd, self.settings.min_score)
             if analysis.eligible:

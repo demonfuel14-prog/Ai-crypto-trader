@@ -10,7 +10,7 @@ All meaningful changes and validation results should be recorded here.
 - Added dependency-free local `.env` parsing for `TRADER_*` settings; existing environment variables take precedence and other keys are rejected.
 - Added tests for dashboard output/localhost-only binding, evaluation splits, market rejection diagnostics, safe env loading, and recovery when an orphan temporary state file exists.
 - Added operator commands for dashboard, replay, walk-forward, and robustness analysis.
-- CI runs are triggered on each repository change; latest test run must be checked before final acceptance.
+- Validation: GitHub Actions run 40630522907 passed 41 tests on Python 3.11 and 3.12. Run URL: https://github.com/demonfuel14-prog/Ai-crypto-trader/actions/runs/40630522907.
 - Remaining: Windows local smoke test, real endpoint validation, representative historical data, upstream quote timestamps/provider abstraction, and optional external notifications. Partial exits remain deferred.
 
 ## 2026-10-28 — Phase 4 first historical replay

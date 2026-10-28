@@ -13,7 +13,7 @@ class DashboardTests(unittest.TestCase):
                 "starting_balance": 1000, "cash": 975,
                 "positions": {"mintA": {"symbol": "<TEST>", "entry_price": 2,
                     "quantity": 12, "last_price": 2.1, "cost_basis": 25}},
-                "trades": []
+                "trades": [{"timestamp": "2026-10-28T12:00:00+00:00", "side": "sell", "address": "mintA", "symbol": "SAFE", "price": 2.1, "quantity": 12, "notional_usd": 25, "fee_usd": 0.1, "realized_pnl": 1, "reason": "take profit"}]
             }), encoding="utf-8")
             Path(tmp, "runtime_status.json").write_text(json.dumps({
                 "process_status": "running", "scan_status": "successful",
@@ -26,6 +26,9 @@ class DashboardTests(unittest.TestCase):
             self.assertIn("upstream age unavailable", html)
             self.assertIn("&lt;TEST&gt;", html)
             self.assertIn("Open paper positions", html)
+            self.assertIn("Recent paper activity", html)
+            self.assertIn("SAFE", html)
+            self.assertIn("take profit", html)
 
     def test_dashboard_rejects_non_localhost_binding(self):
         with tempfile.TemporaryDirectory() as tmp:

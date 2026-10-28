@@ -23,6 +23,23 @@ class PaperTraderTests(unittest.TestCase):
             self.assertAlmostEqual(restored.summary()["realized_pnl"], expected)
             self.assertEqual(len(restored.state["trades"]), 2)
 
+
+    def test_restart_ignores_orphaned_temporary_write_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            trader = PaperTrader(tmp, 1000, 0, 0, 0)
+            self.assertTrue(trader.buy(market(), 25))
+            Path(tmp, "paper_state_interrupted.tmp").write_text('{"partial":', encoding="utf-8")
+            restored = PaperTrader(tmp, 1000, 0, 0, 0)
+            self.assertAlmostEqual(restored.cash, 975)
+            self.assertEqual(len(restored.positions), 1)
+            self.assertEqual(len(restored.state["trades"]), 1)
+
+    def test_atomic_save_cleans_its_temporary_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            trader = PaperTrader(tmp, 1000, 0, 0, 0)
+            self.assertTrue(trader.buy(market(), 25))
+            self.assertEqual(list(Path(tmp).glob("paper_state_*.tmp")), [])
+
     def test_duplicate_buy_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             trader = PaperTrader(tmp, 1000, slippage_pct=0)

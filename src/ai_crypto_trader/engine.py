@@ -1,10 +1,42 @@
 """Orchestrates discovery, scoring, risk checks, and paper-only trades."""
+from datetime import datetime, timezone
+import json
 import logging
+import os
+from pathlib import Path
+import tempfile
+
 from .market_data import DexScreenerClient, MarketDataError
 from .risk import RiskManager
 from .strategy import analyze_market
 
 log = logging.getLogger(__name__)
+
+
+def write_runtime_status(data_dir, **fields):
+    """Atomically write non-secret runtime diagnostics for the read-only dashboard."""
+    directory = Path(data_dir)
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / "runtime_status.json"
+    previous = {}
+    try:
+        previous = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(previous, dict):
+            previous = {}
+    except (OSError, json.JSONDecodeError):
+        pass
+    previous.update(fields)
+    previous["updated_at"] = datetime.now(timezone.utc).isoformat()
+    fd, temp_name = tempfile.mkstemp(prefix="runtime_status.", suffix=".tmp", dir=directory)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(previous, handle, indent=2, allow_nan=False)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temp_name, path)
+    finally:
+        if os.path.exists(temp_name):
+            os.unlink(temp_name)
 
 
 class TradingEngine:
@@ -23,15 +55,21 @@ class TradingEngine:
             settings.take_profit_pct, settings.min_liquidity_usd)
 
     def cycle(self) -> dict:
+        observed_at = datetime.now(timezone.utc).isoformat()
         try:
             markets = self.client.fetch_markets()
         except MarketDataError as exc:
             log.error("Market scan failed; preserving state and waiting for next cycle: %s", exc)
-            return {"markets": 0, "entries": 0, "exits": 0, "error": str(exc)}
+            result = {"markets": 0, "entries": 0, "exits": 0, "error": str(exc)}
+            write_runtime_status(self.settings.data_dir, process_status="running",
+                scan_status="failed", markets=0, entries=0, exits=0, error=str(exc),
+                last_scan_at=observed_at,
+                data_freshness="No valid quotes returned; upstream freshness unavailable")
+            return result
+
         by_address = {m.address: m for m in markets}
         exits = 0
         exited_this_cycle: set[str] = set()
-        # Monitor every open position that has a fresh quote.
         for address, position in list(self.trader.positions.items()):
             market = by_address.get(address)
             if not market:
@@ -48,11 +86,8 @@ class TradingEngine:
             if market.address in exited_this_cycle:
                 continue
             analysis = analyze_market(
-                market,
-                self.settings.min_liquidity_usd,
-                self.settings.min_volume_24h_usd,
-                self.settings.min_score,
-                self.settings.min_pair_age_minutes,
+                market, self.settings.min_liquidity_usd, self.settings.min_volume_24h_usd,
+                self.settings.min_score, self.settings.min_pair_age_minutes,
             )
             if analysis.eligible:
                 ranked.append((analysis.score, market, analysis.reasons))
@@ -65,5 +100,11 @@ class TradingEngine:
             if decision.allowed and self.trader.buy(market, min(self.settings.position_size_usd, self.trader.cash)):
                 entries += 1
                 log.info("PAPER BUY %s score=%.1f reasons=%s", market.symbol, score, "; ".join(reasons))
-        return {"markets": len(markets), "entries": entries, "exits": exits,
-                "error": None, "portfolio": self.trader.summary()}
+        result = {"markets": len(markets), "entries": entries, "exits": exits,
+                  "error": None, "portfolio": self.trader.summary()}
+        write_runtime_status(self.settings.data_dir, process_status="running",
+            scan_status="successful", markets=len(markets), entries=entries, exits=exits,
+            error=None, last_scan_at=observed_at,
+            data_freshness=("Locally observed at " + observed_at +
+                "; provider quote timestamps unavailable, so upstream age cannot be verified"))
+        return result

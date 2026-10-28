@@ -35,6 +35,7 @@ class Settings:
     max_open_positions: int = 3
     min_liquidity_usd: float = 15000.0
     min_volume_24h_usd: float = 10000.0
+    min_pair_age_minutes: float = 0.0
     min_score: float = 60.0
     stop_loss_pct: float = 10.0
     take_profit_pct: float = 20.0
@@ -58,6 +59,7 @@ class Settings:
             max_open_positions=_int("TRADER_MAX_OPEN_POSITIONS", 3),
             min_liquidity_usd=_float("TRADER_MIN_LIQUIDITY_USD", 15000.0),
             min_volume_24h_usd=_float("TRADER_MIN_VOLUME_24H_USD", 10000.0),
+            min_pair_age_minutes=_float("TRADER_MIN_PAIR_AGE_MINUTES", 0.0),
             min_score=_float("TRADER_MIN_SCORE", 60.0),
             stop_loss_pct=_float("TRADER_STOP_LOSS_PCT", 10.0),
             take_profit_pct=_float("TRADER_TAKE_PROFIT_PCT", 20.0),

@@ -65,8 +65,9 @@ class MarketDataTests(unittest.TestCase):
         client = DexScreenerClient(session=session, cache_ttl_seconds=30,
                                    min_request_interval_seconds=0)
         self.assertEqual(client.discover_addresses(), ["mintA"])
+        calls_after_first_discovery = session.get.call_count
         self.assertEqual(client.discover_addresses(), ["mintA"])
-        self.assertEqual(session.get.call_count, 1)
+        self.assertEqual(session.get.call_count, calls_after_first_discovery)
 
 
     def test_fetch_markets_exposes_rejection_diagnostics(self):

@@ -44,6 +44,7 @@ def render_dashboard(data_dir):
     scan = escape(str(runtime.get("scan_status", "Not run yet")))
     freshness = escape(str(runtime.get("data_freshness", "Unknown")))
     metrics = {k: escape(str(runtime.get(k, "—"))) for k in ("markets", "entries", "exits")}
+    diagnostics = escape(json.dumps(runtime.get("diagnostics", {}), sort_keys=True))
     equity = cash + market_value
     body = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="5">
@@ -68,7 +69,7 @@ section{margin-top:24px}footer{margin-top:28px;color:#9eaccb;font-size:.9rem}
 <div class="card">Open positions<div class="value">COUNT</div></div></div>
 <section><h2>Runtime health</h2><div class="card"><p><b>Last status update:</b> UPDATED</p>
 <p><b>Latest scan:</b> SCAN</p><p><b>Markets received:</b> MARKETS · <b>Entries:</b> ENTRIES · <b>Exits:</b> EXITS</p>
-<p><b>Data freshness:</b> FRESHNESS</p>ERROR</div></section>
+<p><b>Data freshness:</b> FRESHNESS</p><p><b>Validation diagnostics:</b> DIAGNOSTICS</p>ERROR</div></section>
 <section><h2>Open paper positions</h2><table><thead><tr><th>Symbol</th><th>Token address</th><th>Entry price</th><th>Market value estimate</th><th>Unrealized P&amp;L estimate</th></tr></thead>
 <tbody>ROWS</tbody></table></section>
 <footer>Quotes are provider snapshots, not guaranteed real-time data. This dashboard cannot place orders, change risk limits, or enable live trading. Stop the agent in its terminal with Ctrl+C.</footer>
@@ -79,7 +80,7 @@ section{margin-top:24px}footer{margin-top:28px;color:#9eaccb;font-size:.9rem}
         "UNREALIZEDVAL": "USD " + format(unrealized, ",.2f"), "COUNT": str(len(rows)),
         "UPDATED": updated, "SCAN": scan, "MARKETS": metrics["markets"],
         "ENTRIES": metrics["entries"], "EXITS": metrics["exits"], "FRESHNESS": freshness,
-        "ERROR": error_html, "ROWS": "".join(rows) or '<tr><td colspan="5" class="muted">No open positions.</td></tr>',
+        "DIAGNOSTICS": diagnostics, "ERROR": error_html, "ROWS": "".join(rows) or '<tr><td colspan="5" class="muted">No open positions.</td></tr>',
     }
     for key, value in replacements.items():
         body = body.replace(key, value)

@@ -57,10 +57,10 @@ class AdaptiveBrainTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             brain = AdaptiveBrain(tmp, 65)
             for i in range(48):
-                is_lower_score = i % 3 == 0
+                score_group = i % 4
                 market = sample_market(f"mint{i}")
-                score = 65 if is_lower_score else 75
-                pnl = -1.0 if is_lower_score else 1.0
+                score = 65 if score_group == 0 else 70 if score_group == 1 else 75
+                pnl = 1.0 if score_group >= 2 else -1.0
                 brain.record_entry(market, score, ["synthetic test"])
                 brain.record_exit(f"mint{i}", pnl, 25, "test close")
             report = brain.report()

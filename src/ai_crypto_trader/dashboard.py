@@ -152,7 +152,7 @@ footer{display:flex;justify-content:space-between;gap:12px;margin-top:26px;paddi
 <div class="asidebottom"><b>Paper environment</b><p>Virtual funds only. This dashboard is read-only and cannot send transactions to Solana.</p></div>
 </aside><main id="overview">
 <header class="topbar"><div><div class="eyebrow">Trading intelligence / Local instance</div><h1>Paper trading overview</h1><p class="subtitle">A live view of your simulated Solana strategy.</p></div>
-<div class="topright"><div class="status STATUSCLASS"><span class="pulse"></span><span>STATUS</span></div><div class="mode">SIMULATION MODE</div></div></header>
+<div class="topright"><div class="status STATUSCLASS"><span class="pulse"></span><span>STATUS</span></div><div class="mode">PAPER MODE · SIMULATION</div></div></header>
 <div class="grid">
 <div class="card"><div class="metrichead">Portfolio equity <span class="metricicon">◈</span></div><div class="value">EQUITYVAL</div><div class="hint EQUITYCLASS">EQUITYCHANGE vs starting balance</div></div>
 <div class="card"><div class="metrichead">Available cash <span class="metricicon">▤</span></div><div class="value">CASHVAL</div><div class="hint">Virtual buying power</div></div>
@@ -166,9 +166,9 @@ footer{display:flex;justify-content:space-between;gap:12px;margin-top:26px;paddi
 <div class="card"><div class="metrichead">Fees paid est.</div><div class="value">FEESTOTAL</div><div class="hint">Entry and exit estimates</div></div>
 <div class="card"><div class="metrichead">Max drawdown</div><div class="value">DRAWDOWN</div><div class="hint">From recorded equity snapshots</div></div>
 </div>
-<div class="sectionhead" id="positions"><div><h2>Open positions</h2><p>Current simulated holdings and estimated value.</p></div><span class="count">COUNT OPEN</span></div>
+<div class="sectionhead" id="positions"><div><h2>Open paper positions</h2><p>Current simulated holdings and estimated value.</p></div><span class="count">COUNT OPEN</span></div>
 <div class="panel tablewrap"><table><thead><tr><th>Asset / mint</th><th>Entry price</th><th>Market value</th><th>Unrealized P&amp;L</th></tr></thead><tbody>ROWS</tbody></table></div>
-<div class="sectionhead" id="activity"><div><h2>Recent activity</h2><p>Latest paper orders recorded by the strategy.</p></div><span class="count">LAST 12 EVENTS</span></div>
+<div class="sectionhead" id="activity"><div><h2>Recent paper activity</h2><p>Latest paper orders recorded by the strategy.</p></div><span class="count">LAST 12 EVENTS</span></div>
 <div class="panel tablewrap"><table><thead><tr><th>Timestamp</th><th>Side</th><th>Asset</th><th>Reason</th><th>Realized P&amp;L</th><th>Fee est.</th></tr></thead><tbody>RECENT_ACTIVITY</tbody></table></div>
 <div class="sectionhead" id="health"><div><h2>Runtime health</h2><p>Agent state and latest scan telemetry.</p></div><span class="count">REFRESHES EVERY 5 SEC</span></div>
 <div class="healthgrid">
@@ -191,10 +191,10 @@ ERROR
         "EQUITYVAL": "USD " + format(equity, ",.2f"),
         "EQUITYCLASS": equity_class,
         "EQUITYCHANGE": ("+" if equity_change >= 0 else "") + "USD " + format(equity_change, ",.2f"),
-        "REALIZEDVAL": ("+" if realized >= 0 else "") + "USD " + format(realized, ",.2f"),
-        "REALIZEDCLASS": "positive" if realized >= 0 else "negative",
         "UNREALIZEDVAL": ("+" if unrealized >= 0 else "") + "USD " + format(unrealized, ",.2f"),
         "UNREALIZEDCLASS": "positive" if unrealized >= 0 else "negative",
+        "REALIZEDVAL": ("+" if realized >= 0 else "") + "USD " + format(realized, ",.2f"),
+        "REALIZEDCLASS": "positive" if realized >= 0 else "negative",
         "CLOSEDCOUNT": str(len(closed_pnls)),
         "COUNT": str(len(rows)),
         "WINRATE": format(win_rate, ".1f") + "%",

@@ -116,6 +116,39 @@ def render_dashboard(data_dir):
     freshness = escape(str(runtime.get("data_freshness", "Unknown")))
     metrics = {k: escape(str(runtime.get(k, "—"))) for k in ("markets", "entries", "exits")}
     diagnostics = escape(json.dumps(runtime.get("diagnostics", {}), sort_keys=True))
+    scanner_candidates = runtime.get("scanner_candidates", [])
+    if not isinstance(scanner_candidates, list):
+        scanner_candidates = []
+    scanner_rows = []
+    for rank, candidate in enumerate(scanner_candidates[:50], start=1):
+        if not isinstance(candidate, dict):
+            continue
+        symbol = escape(str(candidate.get("symbol", "UNKNOWN")))
+        address = escape(str(candidate.get("address", "")))
+        pair_address = escape(str(candidate.get("pair_address", "")))
+        score = float(candidate.get("score", 0) or 0)
+        liquidity = float(candidate.get("liquidity_usd", 0) or 0)
+        volume = float(candidate.get("volume_24h_usd", 0) or 0)
+        change5 = float(candidate.get("price_change_5m_pct", 0) or 0)
+        age = candidate.get("age_minutes")
+        age_label = "unknown" if age is None else "{:.0f}m".format(float(age))
+        eligible = bool(candidate.get("eligible", False))
+        reason_items = candidate.get("reasons", [])
+        reason_text = escape("; ".join(str(item) for item in reason_items[:2])) if isinstance(reason_items, list) else ""
+        decision_label = "SIGNAL PASS" if eligible else "FILTERED"
+        decision_class = "positive" if eligible else "negative"
+        link = ("<a href='https://dexscreener.com/solana/{}' target='_blank' rel='noopener noreferrer'>{}</a>".format(pair_address, symbol)
+                if pair_address and pair_address.isalnum() else symbol)
+        scanner_rows.append(
+            "<tr><td class='sub mono'>{}</td><td><span class='coin'>{}</span><span class='sub mono'>{}</span></td>"
+            "<td class='mono'>{:.0f}</td><td class='mono'>USD {:,.0f}</td><td class='mono'>USD {:,.0f}</td>"
+            "<td class='{} mono'>{:+.1f}%</td><td class='sub'>{}</td><td class='{}'>{}</td><td class='sub'>{}</td></tr>".format(
+                rank, link, address, score, liquidity, volume,
+                "positive" if change5 >= 0 else "negative", change5, age_label,
+                decision_class, decision_label, reason_text
+            )
+        )
+    scanner_rows_html = "".join(scanner_rows) or '<tr><td colspan="9" class="sub" style="padding:22px">Waiting for first successful discovery scan.</td></tr>'
     brain = runtime.get("adaptive_brain", {})
     if not isinstance(brain, dict) or not brain:
         # Fall back to the persisted brain file so the dashboard can still render
@@ -187,7 +220,7 @@ h1{font-size:clamp(25px,3vw,34px);line-height:1.2;letter-spacing:-.045em;margin:
 .panel{border:1px solid var(--line);border-radius:13px;overflow:hidden;background:#0f1827} .tablewrap{overflow-x:auto}
 table{border-collapse:collapse;width:100%;min-width:620px}th{text-align:left;color:#7f91ac;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;background:#111d2d;padding:13px 16px;white-space:nowrap}
 td{padding:14px 16px;border-top:1px solid #202d40;color:#dce6f6;font-size:12px;vertical-align:middle}tbody tr:hover{background:#172338}
-.coin{font-weight:750;color:#eef5ff;display:block}.sub{display:block;font-size:10px;color:#788aa5;overflow-wrap:anywhere}.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}.tag{display:inline-flex;border-radius:6px;padding:4px 7px;font-size:10px;font-weight:800;letter-spacing:.05em}.buy{background:#123b34;color:#73e7bb}.sell{background:#3b202c;color:#ff9aae}
+.coin{font-weight:750;color:#eef5ff;display:block}.coin a{color:#eef5ff;text-decoration:none}.coin a:hover{color:var(--cyan);text-decoration:underline}.sub{display:block;font-size:10px;color:#788aa5;overflow-wrap:anywhere}.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}.tag{display:inline-flex;border-radius:6px;padding:4px 7px;font-size:10px;font-weight:800;letter-spacing:.05em}.buy{background:#123b34;color:#73e7bb}.sell{background:#3b202c;color:#ff9aae}
 .notice{display:flex;gap:11px;align-items:flex-start;border-radius:10px;padding:13px 15px;margin-top:17px;border:1px solid #23433f;background:#0f2526}.notice .dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--green);margin-top:6px}.notice b{font-size:12px}.notice p{color:#9eb4c4;font-size:11px;margin:2px 0 0;overflow-wrap:anywhere}.notice.error{border-color:#5a2b3a;background:#2a1823}.notice.error .dot{background:var(--red)}
 .healthgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.healthitem{padding:14px 16px;background:#101a29;border:1px solid var(--line);border-radius:10px;min-width:0}.healthitem span{display:block;color:var(--muted);font-size:11px;margin-bottom:5px}.healthitem b{font-size:12px;overflow-wrap:anywhere}
 footer{display:flex;justify-content:space-between;gap:12px;margin-top:26px;padding-top:16px;border-top:1px solid var(--line);font-size:10px;color:#71829b;flex-wrap:wrap}
@@ -199,6 +232,7 @@ footer{display:flex;justify-content:space-between;gap:12px;margin-top:26px;paddi
 <div class="brand"><div class="logo">◈</div><div><strong>ORBIT</strong><small>SOLANA RESEARCH</small></div></div>
 <div><div class="navlabel">WORKSPACE</div><nav>
 <a class="navitem active" href="#overview"><span class="navicon">▦</span>Overview</a>
+<a class="navitem" href="#scanner"><span class="navicon">⌕</span>DEX scanner</a>
 <a class="navitem" href="#positions"><span class="navicon">◉</span>Open positions</a>
 <a class="navitem" href="#activity"><span class="navicon">↗</span>Trade activity</a>
 <a class="navitem" href="#health"><span class="navicon">⌁</span>System health</a>
@@ -222,6 +256,9 @@ footer{display:flex;justify-content:space-between;gap:12px;margin-top:26px;paddi
 </div>
 <div class="sectionhead" id="performance"><div><h2>Total P&amp;L</h2><p>Estimated liquidation equity minus starting balance, after modeled exit costs.</p></div><span class="count">LAST 100 SCANS</span></div>
 <div class="card pnl-card"><div class="pnl-head"><div><div class="metrichead">Total portfolio P&amp;L</div><div class="value EQUITYCLASS" data-live="pnl-total">EQUITYCHANGE</div></div><div class="pnl-legend"><span></span>Simulated equity change</div></div><div id="pnl-chart" data-live="pnl-chart">PNLCHART</div><div class="hint">Historical points are recorded scan snapshots. The latest point estimates net liquidation of open positions; missing quotes can make this estimate stale.</div></div>
+<div class="sectionhead" id="scanner"><div><h2>DEX scanner</h2><p>Broad Solana discovery, ranked signals, and hard-filter visibility. A signal pass is not security approval.</p></div><span class="count"><span data-live="scanner-count">SCANNERTOTAL</span> scanned · <span data-live="scanner-eligible">SCANNERELIGIBLE</span> signal pass</span></div>
+<div class="panel tablewrap"><table style="min-width:850px"><thead><tr><th>#</th><th>Token / mint</th><th>Score</th><th>Liquidity</th><th>24h volume</th><th>5m change</th><th>Pair age</th><th>Strategy gate</th><th>Signal notes</th></tr></thead><tbody data-live="scanner-rows">SCANNERROWS</tbody></table></div>
+<div class="hint" style="margin-top:8px">Discovery combines latest profiles, boosts, community takeovers, and rotating DEX search queries. This is broad coverage, not every Solana mint. Strategy filters, balance checks, loss lockout, cooldown, and RugCheck still gate entries.</div>
 <div class="sectionhead" id="positions"><div><h2>Open paper positions</h2><p>Current simulated holdings and estimated value.</p></div><span class="count">COUNT OPEN</span></div>
 <div class="panel tablewrap"><table><thead><tr><th>Asset / mint</th><th>Entry price</th><th>Mark price</th><th>Stop loss</th><th>Take profit</th><th>Market value</th><th>Unrealized P&amp;L</th><th>Return</th></tr></thead><tbody data-live="position-rows">ROWS</tbody></table></div>
 <div class="sectionhead" id="activity"><div><h2>Recent paper activity</h2><p>Latest paper orders recorded by the strategy.</p></div><span class="count">LAST 12 EVENTS</span></div>
@@ -275,6 +312,9 @@ footer{display:flex;justify-content:space-between;gap:12px;margin-top:26px;paddi
         "FEESTOTAL": "USD " + format(fees_total, ",.2f"),
         "DRAWDOWN": format(max_drawdown, ".2f") + "%",
         "PNLCHART": pnl_chart,
+        "SCANNERTOTAL": escape(str(runtime.get("scanner_candidates_total", len(scanner_candidates)))),
+        "SCANNERELIGIBLE": escape(str(runtime.get("eligible_candidates", 0))),
+        "SCANNERROWS": scanner_rows_html,
         "RISKSTOP": format(stop_loss_pct, ".1f") + "%",
         "RISKTAKE": format(take_profit_pct, ".1f") + "%",
         "RISKSIZE": "USD " + format(float(runtime.get("position_size_usd", 10.0) or 10.0), ".2f") + " / " + ("Balance-limited" if int(runtime.get("max_open_positions", 0) or 0) == 0 else str(runtime.get("max_open_positions"))),

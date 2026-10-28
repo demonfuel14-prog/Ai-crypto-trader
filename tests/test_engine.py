@@ -38,6 +38,21 @@ class EngineTests(unittest.TestCase):
             self.assertEqual(len(trader.positions), 0)
 
 
+    def test_recently_exited_token_is_not_immediately_reentered(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            settings = Settings(data_dir=tmp, position_size_usd=25, max_open_positions=0,
+                min_liquidity_usd=15000, min_volume_24h_usd=10000, min_score=45,
+                min_pair_age_minutes=0, daily_loss_limit_usd=50,
+                reentry_cooldown_minutes=30, entry_fee_pct=0, exit_fee_pct=0,
+                slippage_pct=0)
+            trader = PaperTrader(tmp, 1000, 0, 0, 0)
+            self.assertTrue(trader.buy(market(price=10), 25))
+            self.assertTrue(trader.sell("mintA", 8.5, "stop loss"))
+            engine = TradingEngine(settings, trader, FakeClient([market(price=8.5)]))
+            result = engine.cycle()
+            self.assertEqual(result["entries"], 0)
+            self.assertNotIn("mintA", trader.positions)
+
     def test_successful_scan_persists_replayable_market_snapshot(self):
         with tempfile.TemporaryDirectory() as tmp:
             settings = Settings(data_dir=tmp)
@@ -50,6 +65,9 @@ class EngineTests(unittest.TestCase):
             self.assertEqual(len(records), 1)
             self.assertEqual(records[0]["markets"][0]["address"], "mintA")
             self.assertIn("price_change_5m_pct", records[0]["markets"][0])
+            runtime = json.loads(Path(tmp, "runtime_status.json").read_text(encoding="utf-8"))
+            self.assertIn("scanner_candidates", runtime)
+            self.assertEqual(runtime["scanner_candidates_total"], 1)
 
     def test_market_data_failure_preserves_state(self):
         with tempfile.TemporaryDirectory() as tmp:

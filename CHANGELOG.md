@@ -1,3 +1,12 @@
+## Unreleased — Expanded scanner and re-entry controls
+
+- Broadened Solana discovery using recent profiles, latest/top boosts, community takeovers, and rotating DEX search queries.
+- Replaced per-token market lookups with DexScreener's documented batches of up to 30 mints per request; expanded the rotating discovery cap to 180 tokens.
+- Added a ranked DEX scanner table to the local dashboard with strategy gate, liquidity, volume, momentum, pair age, and links to DexScreener.
+- Broadened default paper-entry gates to 15-minute pair age, $10,000 liquidity, $5,000 24-hour volume, and score 55 while retaining fail-closed RugCheck, stop-loss/take-profit, balance, and daily loss protections.
+- Added a persisted 30-minute post-exit re-entry cooldown to reduce repeated stop-loss churn, and rotate capped candidate review across scans so the same first few candidates do not permanently starve the rest.
+- Added diagnostics and tests for multi-source discovery, batched market data, scanner state, and re-entry cooldown.
+
 ## Balance-limited open positions
 
 - Removed the default three-position cap. With `TRADER_MAX_OPEN_POSITIONS=0`, cash and position sizing determine how many paper positions can be opened; a positive setting remains an optional manual cap.

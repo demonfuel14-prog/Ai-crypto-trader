@@ -44,7 +44,7 @@ Copy-Item .env.example .env
 notepad .env
 ```
 
-`TRADER_MIN_PAIR_AGE_MINUTES` defaults to `60`. Pairs younger than the threshold or with unverifiable creation age are excluded. Future-dated pair timestamps are always rejected. All settings are documented in `.env.example`.
+`TRADER_MIN_PAIR_AGE_MINUTES` defaults to `15`. Pairs younger than the threshold or with unverifiable creation age are excluded. `TRADER_MAX_DISCOVERY_TOKENS` defaults to `180` and caps the rotating discovery set. `TRADER_MIN_LIQUIDITY_USD`, `TRADER_MIN_VOLUME_24H_USD`, and `TRADER_MIN_SCORE` default to `$10,000`, `$5,000`, and `55`. `TRADER_REENTRY_COOLDOWN_MINUTES` defaults to `30` and blocks immediate repurchases after a sell. Future-dated pair timestamps are always rejected. All settings are documented in `.env.example`.
 
 ## Execution-cost assumptions
 

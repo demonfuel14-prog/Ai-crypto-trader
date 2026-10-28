@@ -43,6 +43,18 @@ class AdaptiveBrainTests(unittest.TestCase):
             self.assertEqual(report["active_min_score"], 65)
             self.assertIn("need 35 more", report["tuning_status"])
 
+    def test_untrained_legacy_brain_uses_new_configured_baseline(self):
+        import json
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "adaptive_brain.json").write_text(json.dumps({
+                "version": 1, "open_entries": {}, "closed_trades": [],
+                "events": [], "active_min_score": 65.0, "last_analysis": {},
+            }), encoding="utf-8")
+            brain = AdaptiveBrain(tmp, 55.0)
+            self.assertEqual(brain.active_min_score, 55.0)
+            self.assertIn(55.0, brain.SCORE_CANDIDATES)
+
     def test_closed_trade_without_entry_memory_is_safe_and_not_used_for_tuning(self):
         with tempfile.TemporaryDirectory() as tmp:
             brain = AdaptiveBrain(tmp, 65)

@@ -18,6 +18,12 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual(settings.http_max_retries, 2)
         self.assertEqual(settings.http_min_request_interval_seconds, 0.25)
         self.assertEqual(settings.market_cache_ttl_seconds, 5.0)
+        self.assertEqual(settings.max_discovery_tokens, 180)
+        self.assertEqual(settings.min_liquidity_usd, 10000.0)
+        self.assertEqual(settings.min_volume_24h_usd, 5000.0)
+        self.assertEqual(settings.min_pair_age_minutes, 15.0)
+        self.assertEqual(settings.min_score, 55.0)
+        self.assertEqual(settings.reentry_cooldown_minutes, 30.0)
 
     def test_zero_position_cap_means_balance_limited(self):
         with patch.dict(os.environ, {"TRADER_STARTING_BALANCE": "100", "TRADER_POSITION_SIZE_USD": "7", "TRADER_MAX_OPEN_POSITIONS": "0"}, clear=True):

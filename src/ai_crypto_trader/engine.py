@@ -11,7 +11,7 @@ class TradingEngine:
     def __init__(self, settings, trader, client=None):
         self.settings = settings
         self.trader = trader
-        self.client = client or DexScreenerClient(settings.http_timeout_seconds)
+        self.client = client or DexScreenerClient(\n            settings.http_timeout_seconds,\n            max_retries=settings.http_max_retries,\n            retry_backoff_seconds=settings.http_retry_backoff_seconds,\n            min_request_interval_seconds=settings.http_min_request_interval_seconds,\n            cache_ttl_seconds=settings.market_cache_ttl_seconds,\n        )
         self.risk = RiskManager(settings.position_size_usd, settings.max_open_positions,
             settings.daily_loss_limit_usd, settings.stop_loss_pct,
             settings.take_profit_pct, settings.min_liquidity_usd)

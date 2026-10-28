@@ -191,10 +191,9 @@ class DexScreenerClient:
             except MarketDataError as exc:
                 source_counts[name] = 0
                 # Profiles remain the core source; other discovery lists are optional.
-                if name == "profiles" and not addresses:
-                    log.warning("Primary discovery source unavailable: %s", exc)
-                else:
-                    log.warning("Optional discovery source %s unavailable: %s", name, exc)
+                if name == "profiles" and "response must be a list" in str(exc):
+                    raise
+                log.warning("Discovery source %s unavailable: %s", name, exc)
 
         # Rotate four search themes per refresh so new pairs outside paid lists are
         # discovered over time without hammering any single endpoint.
@@ -228,6 +227,8 @@ class DexScreenerClient:
                 source_counts["search_" + query] = 0
                 log.warning("Discovery search %s unavailable: %s", query, exc)
 
+        if not any(source_counts.values()):
+            raise MarketDataError("All Solana discovery sources are unavailable")
         deduped = list(dict.fromkeys(addresses))
         self._discovery_cache = (self._clock(), deduped, source_counts)
         self._last_source_counts = source_counts

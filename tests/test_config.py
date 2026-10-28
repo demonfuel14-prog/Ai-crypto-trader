@@ -14,6 +14,7 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual(settings.position_size_usd, 10.0)
         self.assertEqual(settings.max_open_positions, 0)
         self.assertEqual(settings.daily_loss_limit_usd, 5.0)
+        self.assertEqual(settings.network_fee_usd, 0.01)
         self.assertEqual(settings.http_max_retries, 2)
         self.assertEqual(settings.http_min_request_interval_seconds, 0.25)
         self.assertEqual(settings.market_cache_ttl_seconds, 5.0)

@@ -1,6 +1,7 @@
 """Polished, read-only localhost dashboard for the Solana paper-trading agent."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from html import escape
+import math
 import json
 import logging
 from pathlib import Path
@@ -230,6 +231,10 @@ footer{display:flex;justify-content:space-between;gap:12px;margin-top:26px;paddi
 <div class="healthitem"><span>Latest scan</span><b data-live="scan">SCAN</b></div>
 <div class="healthitem"><span>Markets received</span><b data-live="markets">MARKETS</b></div>
 <div class="healthitem"><span>Data freshness</span><b data-live="freshness">FRESHNESS</b></div>
+<div class="healthitem"><span>Stop loss / position</span><b data-live="risk-stop">RISKSTOP</b></div>
+<div class="healthitem"><span>Take profit / position</span><b data-live="risk-take">RIS TAKE</b></div>
+<div class="healthitem"><span>Position size / max positions</span><b data-live="risk-size">RISKSIZE</b></div>
+<div class="healthitem"><span>Daily loss limit</span><b data-live="risk-daily">RISKDAILY</b></div>
 <div class="healthitem"><span>Entries this cycle</span><b data-live="entries">ENTRIES</b></div>
 <div class="healthitem"><span>Exits this cycle</span><b data-live="exits">EXITS</b></div>
 <div class="healthitem"><span>Market snapshots saved</span><b data-live="snapshots">SNAPSHOTS</b></div>
@@ -238,11 +243,11 @@ footer{display:flex;justify-content:space-between;gap:12px;margin-top:26px;paddi
 <div class="healthitem"><span>RugCheck unavailable</span><b data-live="security-unavailable">SECURITYUNAVAILABLE</b></div>
 <div class="healthitem" style="grid-column:span 2"><span>Validation diagnostics</span><b data-live="diagnostics">DIAGNOSTICS</b></div>
 </div>
-UNQUOTEDNOTICE
-ERROR
+<div data-live="unquoted-notice">UNQUOTEDNOTICE</div>
+<div data-live="error-notice">ERROR</div>
 <footer><span>ORBIT · Solana paper-trading research terminal</span><span>Quotes are provider snapshots, not guaranteed real-time data. No live trading.</span></footer>
 </main></div><script>
-(()=>{let busy=false;async function refreshLiveData(){if(busy||document.hidden)return;busy=true;try{const r=await fetch("/",{cache:"no-store"});if(!r.ok)throw Error();const p=new DOMParser().parseFromString(await r.text(),"text/html");document.querySelectorAll("[data-live]").forEach(t=>{const k=t.getAttribute("data-live"),s=p.querySelector('[data-live="'+k+'"]');if(!s)return;if(k==="pnl-chart"){t.style.opacity=".3";setTimeout(()=>{t.innerHTML=s.innerHTML;t.style.opacity="1"},120)}else{if(t.innerHTML!==s.innerHTML)t.innerHTML=s.innerHTML;if(s.className)t.className=s.className}});const a=document.querySelector(".status"),b=p.querySelector(".status");if(a&&b){a.className=b.className;a.innerHTML=b.innerHTML}}catch(_){}finally{busy=false}}setInterval(refreshLiveData,5000)})();
+(()=>{let busy=false;async function refreshLiveData(){if(busy||document.hidden)return;busy=true;try{const r=await fetch("/",{cache:"no-store"});if(!r.ok)throw Error();const p=new DOMParser().parseFromString(await r.text(),"text/html");document.querySelectorAll("[data-live]").forEach(t=>{const k=t.getAttribute("data-live"),s=p.querySelector('[data-live="'+k+'"]');if(!s)return;if(k==="pnl-chart"){t.style.opacity=".3";setTimeout(()=>{t.innerHTML=s.innerHTML;t.style.opacity="1"},120)}else{if(t.innerHTML!==s.innerHTML)t.innerHTML=s.innerHTML;if(s.className)t.className=s.className}});const a=document.querySelector(".status"),b=p.querySelector(".status");if(a&&b){a.className=b.className;a.innerHTML=b.innerHTML};const e=document.querySelector('[data-live="error-notice"]'),f=p.querySelector('[data-live="error-notice"]');if(e&&f)e.innerHTML=f.innerHTML;const u=document.querySelector('[data-live="unquoted-notice"]'),v=p.querySelector('[data-live="unquoted-notice"]');if(u&&v)u.innerHTML=v.innerHTML}catch(_){}finally{busy=false}}setInterval(refreshLiveData,5000)})();
 </script></body></html>"""
     replacements = {
         "STATUSCLASS": status_class,

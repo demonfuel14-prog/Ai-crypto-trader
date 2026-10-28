@@ -73,6 +73,7 @@ class DexScreenerClient:
         self._clock = clock
         self._last_request_at: float | None = None
         self._cache: dict[str, tuple[float, Any]] = {}
+        self.last_diagnostics: dict[str, int] = {}
 
     def _pace(self) -> None:
         now = self._clock()
@@ -137,7 +138,18 @@ class DexScreenerClient:
     def fetch_markets(self, max_tokens: int = 30) -> list[Market]:
         if max_tokens < 1:
             return []
-        addresses = self.discover_addresses()[:max_tokens]
+        discovered = self.discover_addresses()
+        addresses = discovered[:max_tokens]
+        diagnostics = {
+            "discovered_profiles": len(discovered),
+            "token_requests": len(addresses),
+            "malformed_pair_responses": 0,
+            "rejected_pairs": 0,
+            "non_solana_pairs": 0,
+            "base_token_mismatches": 0,
+            "invalid_price_or_pair_id": 0,
+            "accepted_tokens": 0,
+        }
         markets: list[Market] = []
         for address in addresses:
             try:
@@ -146,16 +158,22 @@ class DexScreenerClient:
                 log.warning("Skipping token %s: %s", address, exc)
                 continue
             if not isinstance(payload, dict) or not isinstance(payload.get("pairs", []), list):
+                diagnostics["malformed_pair_responses"] += 1
                 log.warning("Skipping malformed pair response for %s", address)
                 continue
             candidates = []
             for pair in payload.get("pairs", []):
-                if not isinstance(pair, dict) or pair.get("chainId") != "solana":
+                if not isinstance(pair, dict):
+                    diagnostics["rejected_pairs"] += 1
+                    continue
+                if pair.get("chainId") != "solana":
+                    diagnostics["non_solana_pairs"] += 1
                     continue
                 base = pair.get("baseToken") if isinstance(pair.get("baseToken"), dict) else {}
                 if base.get("address") != address:
                     # The token profile identifies the token being researched. Avoid
                     # assigning a quote token the base token's symbol/price by mistake.
+                    diagnostics["base_token_mismatches"] += 1
                     continue
                 price = _number(pair.get("priceUsd"))
                 liquidity = pair.get("liquidity") if isinstance(pair.get("liquidity"), dict) else {}
@@ -165,7 +183,8 @@ class DexScreenerClient:
                 buys = int(_number(h24.get("buys")))
                 sells = int(_number(h24.get("sells")))
                 pair_address = pair.get("pairAddress")
-                if not price or not isinstance(pair_address, str) or not pair_address:
+                if not price or not isinstance(pair_address, str) or not pair_address.strip():
+                    diagnostics["invalid_price_or_pair_id"] += 1
                     continue
                 candidates.append(Market(
                     address=address,
@@ -181,4 +200,7 @@ class DexScreenerClient:
                 ))
             if candidates:
                 markets.append(max(candidates, key=lambda m: m.liquidity_usd))
+                diagnostics["accepted_tokens"] += 1
+        diagnostics["rejected_tokens"] = len(addresses) - diagnostics["accepted_tokens"]
+        self.last_diagnostics = diagnostics
         return markets

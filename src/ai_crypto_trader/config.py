@@ -43,6 +43,7 @@ class Settings:
     entry_fee_pct: float = 0.5
     exit_fee_pct: float = 0.5
     slippage_pct: float = 1.0
+    network_fee_usd: float = 0.01
     http_timeout_seconds: float = 10.0
     http_max_retries: int = 2
     http_retry_backoff_seconds: float = 0.5
@@ -67,6 +68,7 @@ class Settings:
             entry_fee_pct=_float("TRADER_ENTRY_FEE_PCT", 0.5),
             exit_fee_pct=_float("TRADER_EXIT_FEE_PCT", 0.5),
             slippage_pct=_float("TRADER_SLIPPAGE_PCT", 1.0),
+            network_fee_usd=_float("TRADER_NETWORK_FEE_USD", 0.01),
             http_timeout_seconds=_float("TRADER_HTTP_TIMEOUT_SECONDS", 10.0),
             http_max_retries=_int("TRADER_HTTP_MAX_RETRIES", 2),
             http_retry_backoff_seconds=_float("TRADER_HTTP_RETRY_BACKOFF_SECONDS", 0.5),

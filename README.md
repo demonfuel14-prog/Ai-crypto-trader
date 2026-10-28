@@ -10,20 +10,19 @@ An independent, Windows-friendly Solana market research and paper-trading agent.
 
 1. Install Python 3.11 or newer.
 2. Clone this repository and open its folder in PowerShell.
-3. Run `py -m venv .venv`
-4. Run `Set-ExecutionPolicy -Scope Process Bypass` only if your local policy prevents activation, then `\.venv\Scripts\Activate.ps1`.
-5. Run `py -m pip install -r requirements.txt`
-6. Run `py -m unittest discover -s tests -v`
-7. Run `py main.py --once` for one paper-only cycle, or `py main.py` for continuous scanning.
+3. Run `py -3 -m venv .venv`
+4. Install dependencies with `\.venv\Scripts\python.exe -m pip install -r requirements.txt`
+5. Run offline tests with `\.venv\Scripts\python.exe -m unittest discover -s tests -v`
+6. Run `\.venv\Scripts\python.exe main.py --once` for one paper-only cycle, or `\.venv\Scripts\python.exe main.py` for continuous scanning.
 
 The default data directory is `data/`. It is created automatically. `Ctrl+C` stops the loop cleanly. Never put secrets in source control.
 
 ## Current architecture
 
-- `src/ai_crypto_trader/market_data.py`: DexScreener discovery and Solana pair validation.
-- `src/ai_crypto_trader/strategy.py`: deterministic, explainable scoring rules.
+- `src/ai_crypto_trader/market_data.py`: DexScreener discovery, Solana pair validation, request pacing, bounded retry/backoff, and short-lived in-memory caching.
+- `src/ai_crypto_trader/strategy.py`: deterministic, explainable scoring rules and optional minimum pair-age filter.
 - `src/ai_crypto_trader/risk.py`: entry/exit sizing and guardrails.
-- `src/ai_crypto_trader/paper_trader.py`: persistent simulated portfolio and trade ledger.
+- `src/ai_crypto_trader/paper_trader.py`: persistent simulated portfolio, trade ledger, strict state validation, and accounting invariants.
 - `src/ai_crypto_trader/engine.py`: scan/analyze/manage/record cycle.
 - `src/ai_crypto_trader/config.py`: environment-backed configuration.
 - `tests/`: offline unit tests; no live API required to run tests.
@@ -34,7 +33,7 @@ The canonical cross-conversation roadmap is [`ROADMAP.md`](ROADMAP.md). Every AI
 
 ## Important operating notes
 
-- The public market-data API can rate-limit, fail, or return malformed data. The client uses timeouts and validates responses.
+- The public market-data API can rate-limit, fail, or return malformed data. The client uses timeouts, request pacing, bounded retries, a short-lived cache, and response validation. A minimum pair-age filter is available but disabled by default to avoid automatically excluding new pairs.
 - Token scores are heuristics, not an AI guarantee or financial advice.
 - Paper fills are estimates and cannot fully reproduce on-chain execution, MEV, failed transactions, or live slippage.
 - Live execution is explicitly out of scope until separate security review, a secure signing design, and user approval.

@@ -34,7 +34,7 @@ Open [http://127.0.0.1:8765](http://127.0.0.1:8765). The read-only dashboard ref
 .\.venv\Scripts\python.exe main.py --robustness examples/sample_snapshots.jsonl
 ```
 
-Replay requires timestamped JSONL snapshots in strict chronological order. Walk-forward runs successive later windows with fresh simulated balances; robustness compares nearby score/liquidity thresholds. These tools use supplied data only, do not alter the live paper ledger, and do not prove profitability. The bundled example is a smoke-test fixture, not a meaningful performance sample.
+Replay requires timestamped JSONL snapshots in strict chronological order. Once the bot has collected enough real scans, run `.\.venv\Scripts\python.exe main.py --backtest data/market_snapshots.jsonl` to evaluate its observed market history; the file is created after the first successful scan. Walk-forward runs successive later windows with fresh simulated balances; robustness compares nearby score/liquidity thresholds. These tools use supplied data only, do not alter the live paper ledger, and do not prove profitability. The bundled example is a smoke-test fixture, not a meaningful performance sample.
 
 ## Architecture
 
@@ -42,7 +42,7 @@ Replay requires timestamped JSONL snapshots in strict chronological order. Walk-
 - `security.py`: cached RugCheck summary checks for normalized risk score, risk flags and reported LP-lock percentage; new entries fail closed when the report is unavailable, and no more than five new candidate reports are requested per scan.
 - `strategy.py` and `risk.py`: explainable multi-timeframe heuristic scoring, minimum pair-age checks, extreme 5m spike avoidance, and centralized entry/exit guardrails.
 - `paper_trader.py`: persistent virtual portfolio, estimated fees/slippage, atomic writes, ledger validation and accounting invariants.
-- `engine.py`: autonomous scan/analyze/manage/record loop and runtime diagnostics.
+- `engine.py`: autonomous scan/analyze/manage/record loop, persistent timestamped market snapshots (`data/market_snapshots.jsonl`), equity history, and runtime diagnostics. Snapshot retention is bounded at 100 MiB (keeps the newest 5,000 scans when trimming).
 - `backtest.py` and `evaluation.py`: chronological replay, walk-forward validation, parameter sensitivity.
 - `dashboard.py`: local read-only monitoring UI with closed-trade count, win rate, profit factor, estimated fees, recorded-equity drawdown, and missing-position-quote warnings.
 - `envfile.py` and `.env.example`: safe local configuration.

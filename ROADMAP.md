@@ -2,7 +2,7 @@
 
 Last updated: 2026-10-28
 Project: demonfuel14-prog/Ai-crypto-trader
-Status: Phase 1 foundation implemented; CI unit tests pass on Python 3.11 and 3.12. Windows smoke test still required.
+Status: Phase 1 foundation implemented; Phase 2 request resilience implemented; latest GitHub Actions run passes on Python 3.11 and 3.12 (16 tests per version). Windows smoke test still required.
 
 ## Mission
 Build a clean, modular Solana token research and autonomous paper-trading agent inspired by the autonomous operating loop in the user's video. It should discover markets, validate data, score opportunities, apply risk controls, simulate entries/exits, persist state, and produce auditable logs. It runs on the user's Windows PC while it is on; always-on hosting is not a requirement.
@@ -25,7 +25,7 @@ Build a clean, modular Solana token research and autonomous paper-trading agent 
 - [x] User reports clean Windows setup and automated tests are working (local test output was not independently observed by the assistant).
 - [ ] Run the first one-cycle paper smoke test and inspect output/state.
 - [ ] Verify live market-data endpoint behavior and rate limits from the user's network.
-- [x] Add bounded request pacing, successful-response TTL cache, and retry/backoff for transient transport, rate-limit, and server errors.
+- [x] Add bounded request pacing, successful-response TTL cache, and retry/backoff for transient transport, rate-limit, and server errors; latest CI run 40628568146 passes 16 tests on Python 3.11 and 3.12.
 - [ ] Add explicit stale-data visibility, pair-age validation, and richer malformed-field diagnostics.
 - [ ] Add historical/replay testing and richer reporting.
 - [ ] Add optional dashboard only after core engine is stable.
@@ -108,7 +108,7 @@ Build a clean, modular Solana token research and autonomous paper-trading agent 
 - Date:
 - Current phase: Phase 2 market-data quality in progress.
 - Files changed: `market_data.py`, `config.py`, `engine.py`, `tests/test_market_data.py`, `.env.example`, `docs/OPERATIONS.md`.
-- Tests run and exact results: GitHub Actions is triggered on each commit; verify the latest run before claiming the current suite passes. New tests cover transient retry, cache reuse, and no retry on HTTP 400.
+- Tests run and exact results: GitHub Actions run 40628568146 passed on Python 3.11 and 3.12, 16 tests per version. New tests cover transient retry, cache reuse, and no retry on HTTP 400. Earlier intermediate commits had a syntax error in engine wiring; it was fixed and the latest run is green.
 - Manual checks still needed: one-cycle Windows smoke test; real endpoint behavior from user's network.
 - Known bugs/risks: data freshness is not yet surfaced to the engine; heuristic strategy remains unproven.
 - Next 3 actions: add freshness metadata and pair-age gates; improve ledger accounting invariants; start deterministic replay/backtest module.

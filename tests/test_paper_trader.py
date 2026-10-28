@@ -27,27 +27,52 @@ class PaperTraderTests(unittest.TestCase):
             self.assertIsNone(archive_existing_run_state(tmp))
     def test_buy_sell_and_restart_persist_state(self):
         with tempfile.TemporaryDirectory() as tmp:
-            trader = PaperTrader(tmp, 1000, entry_fee_pct=0.5, exit_fee_pct=0.5, slippage_pct=0)
+            trader = PaperTrader(tmp, 1000, entry_fee_pct=0.5, exit_fee_pct=0.5, slippage_pct=0, network_fee_usd=0)
             self.assertTrue(trader.buy(market(), 25))
             self.assertAlmostEqual(trader.cash, 974.875)
             trader.mark(market(3))
             self.assertTrue(trader.sell("mintA", 3, "test exit"))
             self.assertEqual(len(trader.positions), 0)
             expected = trader.summary()["realized_pnl"]
-            restored = PaperTrader(tmp, 1000, entry_fee_pct=0.5, exit_fee_pct=0.5, slippage_pct=0)
+            restored = PaperTrader(tmp, 1000, entry_fee_pct=0.5, exit_fee_pct=0.5, slippage_pct=0, network_fee_usd=0)
             self.assertAlmostEqual(restored.summary()["realized_pnl"], expected)
             self.assertEqual(len(restored.state["trades"]), 2)
 
 
     def test_restart_ignores_orphaned_temporary_write_file(self):
         with tempfile.TemporaryDirectory() as tmp:
-            trader = PaperTrader(tmp, 1000, 0, 0, 0)
+            trader = PaperTrader(tmp, 1000, 0, 0, 0, 0)
             self.assertTrue(trader.buy(market(), 25))
             Path(tmp, "paper_state_interrupted.tmp").write_text('{"partial":', encoding="utf-8")
-            restored = PaperTrader(tmp, 1000, 0, 0, 0)
+            restored = PaperTrader(tmp, 1000, 0, 0, 0, 0)
             self.assertAlmostEqual(restored.cash, 975)
             self.assertEqual(len(restored.positions), 1)
             self.assertEqual(len(restored.state["trades"]), 1)
+
+
+    def test_network_fees_are_charged_on_entry_and_exit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            trader = PaperTrader(tmp, 100, entry_fee_pct=0.5, exit_fee_pct=0.5,
+                                 slippage_pct=0, network_fee_usd=0.01)
+            self.assertTrue(trader.buy(market(price=1), 10))
+            self.assertAlmostEqual(trader.cash, 89.94)
+            self.assertAlmostEqual(trader.positions["mintA"]["cost_basis"], 10.06)
+            self.assertTrue(trader.sell("mintA", 1, "test exit"))
+            self.assertAlmostEqual(trader.cash, 99.88)
+            self.assertAlmostEqual(trader.summary()["realized_pnl"], -0.12)
+            self.assertAlmostEqual(trader.state["trades"][0]["network_fee_usd"], 0.01)
+            self.assertAlmostEqual(trader.state["trades"][1]["network_fee_usd"], 0.01)
+
+    def test_open_position_equity_uses_estimated_net_liquidation_value(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            trader = PaperTrader(tmp, 100, entry_fee_pct=0.5, exit_fee_pct=0.5,
+                                 slippage_pct=0, network_fee_usd=0.01)
+            self.assertTrue(trader.buy(market(price=1), 10))
+            summary = trader.summary()
+            self.assertAlmostEqual(summary["market_value"], 10)
+            self.assertAlmostEqual(summary["liquidation_value_estimate"], 9.94)
+            self.assertAlmostEqual(summary["unrealized_pnl_estimate"], -0.12)
+            self.assertAlmostEqual(summary["equity_estimate"], 99.88)
 
     def test_atomic_save_cleans_its_temporary_file(self):
         with tempfile.TemporaryDirectory() as tmp:

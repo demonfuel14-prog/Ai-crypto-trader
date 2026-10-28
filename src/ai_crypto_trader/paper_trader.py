@@ -55,11 +55,11 @@ def _finite_number(value) -> bool:
 class PaperTrader:
     def __init__(self, data_dir: str, starting_balance: float = 100.0,
                  entry_fee_pct: float = 0.5, exit_fee_pct: float = 0.5,
-                 slippage_pct: float = 1.0):
+                 slippage_pct: float = 1.0, network_fee_usd: float = 0.01):
         for name, value in (("starting_balance", starting_balance),
                             ("entry_fee_pct", entry_fee_pct),
                             ("exit_fee_pct", exit_fee_pct),
-                            ("slippage_pct", slippage_pct)):
+                            ("slippage_pct", slippage_pct), ("network_fee_usd", network_fee_usd)):
             if not _finite_number(value) or value < 0:
                 raise ValueError(f"{name} must be a finite non-negative number")
         if starting_balance <= 0:
@@ -72,6 +72,7 @@ class PaperTrader:
         self.entry_fee_pct = entry_fee_pct / 100
         self.exit_fee_pct = exit_fee_pct / 100
         self.slippage_pct = slippage_pct / 100
+        self.network_fee_usd = float(network_fee_usd)
         if self.state_path.exists():
             try:
                 self.state = json.loads(self.state_path.read_text(encoding="utf-8"))
@@ -177,7 +178,9 @@ class PaperTrader:
         if not _finite_number(market.price_usd) or market.price_usd <= 0:
             return False
         entry_price = market.price_usd * (1 + self.slippage_pct)
-        fee = usd_amount * self.entry_fee_pct
+        swap_fee = usd_amount * self.entry_fee_pct
+        network_fee = self.network_fee_usd
+        fee = swap_fee + network_fee
         total_cost = usd_amount + fee
         if not math.isfinite(total_cost) or total_cost > self.cash:
             return False
@@ -190,11 +193,13 @@ class PaperTrader:
             "symbol": market.symbol, "name": market.name,
             "entry_price": entry_price, "quantity": quantity,
             "cost_basis": total_cost, "entry_fee": fee,
+            "entry_swap_fee_usd": swap_fee, "entry_network_fee_usd": network_fee,
             "opened_at": utc_now(), "last_price": market.price_usd,
         }
         self.state["trades"].append({"timestamp": utc_now(), "side": "buy",
             "address": market.address, "symbol": market.symbol, "price": entry_price,
             "quantity": quantity, "notional_usd": usd_amount, "fee_usd": fee,
+            "swap_fee_usd": swap_fee, "network_fee_usd": network_fee,
             "realized_pnl": 0.0})
         self._assert_accounting_invariant()
         self._save()
@@ -214,7 +219,9 @@ class PaperTrader:
         if not math.isfinite(execution_price) or execution_price <= 0:
             return False
         gross = position["quantity"] * execution_price
-        fee = gross * self.exit_fee_pct
+        swap_fee = gross * self.exit_fee_pct
+        network_fee = self.network_fee_usd
+        fee = swap_fee + network_fee
         proceeds = max(0.0, gross - fee)
         pnl = proceeds - float(position["cost_basis"])
         if not all(math.isfinite(value) for value in (gross, fee, proceeds, pnl)):
@@ -223,7 +230,8 @@ class PaperTrader:
         self.state["trades"].append({"timestamp": utc_now(), "side": "sell",
             "address": address, "symbol": position["symbol"], "price": execution_price,
             "quantity": position["quantity"], "notional_usd": gross, "fee_usd": fee,
-            "realized_pnl": pnl, "reason": reason})
+            "realized_pnl": pnl, "reason": reason,
+            "swap_fee_usd": swap_fee, "network_fee_usd": network_fee})
         del self.positions[address]
         self._assert_accounting_invariant()
         self._save()
@@ -232,12 +240,22 @@ class PaperTrader:
     def summary(self) -> dict:
         unrealized = 0.0
         market_value = 0.0
+        liquidation_value = 0.0
+        estimated_exit_costs = 0.0
         for p in self.positions.values():
             value = float(p["quantity"]) * float(p.get("last_price", p["entry_price"]))
+            exit_gross = float(p["quantity"]) * float(p.get("last_price", p["entry_price"])) * (1 - self.slippage_pct)
+            exit_swap_fee = exit_gross * self.exit_fee_pct
+            exit_costs = exit_swap_fee + self.network_fee_usd
+            net_liquidation = max(0.0, exit_gross - exit_costs)
             market_value += value
-            unrealized += value - float(p["cost_basis"])
+            liquidation_value += net_liquidation
+            estimated_exit_costs += value - net_liquidation
+            unrealized += net_liquidation - float(p["cost_basis"])
         realized = sum(float(t.get("realized_pnl", 0)) for t in self.state["trades"] if t.get("side") == "sell")
         return {"starting_balance": self.state["starting_balance"], "cash": self.cash,
                 "open_positions": len(self.positions), "market_value": market_value,
+                "liquidation_value_estimate": liquidation_value,
+                "estimated_exit_costs": estimated_exit_costs,
                 "unrealized_pnl_estimate": unrealized, "realized_pnl": realized,
-                "equity_estimate": self.cash + market_value}
+                "equity_estimate": self.cash + liquidation_value}

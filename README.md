@@ -44,7 +44,7 @@ The brain records observations immediately but waits for at least 40 **feature-m
 
 ## Fresh $100 paper session
 
-The default starting balance is **$100**, with a **$10 position size**, no fixed open-position count cap, and a **$5 daily realized-loss entry lockout**. Set `TRADER_MAX_OPEN_POSITIONS=0` (default) to let available virtual cash and position size determine capacity; a positive value sets a manual cap. Actual entries remain limited by available virtual cash and estimated costs. Existing `.env` values and PowerShell environment variables override these defaults. Check `.env` before starting if you have run an older version.
+The default starting balance is **$100**, with a **$10 position size**, no fixed open-position count cap, and a **$5 daily realized-loss entry lockout**. Entry/exit swap-fee estimates default to 0.5% each, slippage to 1% per side, and the fixed network/priority-fee estimate to $0.01 per transaction (`TRADER_NETWORK_FEE_USD`). These are configurable assumptions, not a live quote of actual Solana costs. Set `TRADER_MAX_OPEN_POSITIONS=0` (default) to let available virtual cash and position size determine capacity; a positive value sets a manual cap. Actual entries remain limited by available virtual cash and estimated costs. Existing `.env` values and PowerShell environment variables override these defaults. Check `.env` before starting if you have run an older version.
 
 To preserve the previous run while starting clean, stop any running bot with Ctrl+C, then run this once:
 ```powershell
@@ -60,7 +60,7 @@ Keep the PC awake, online, and the terminal open. The bot cannot run while the P
 - `market_data.py`: DexScreener discovery, Solana pair validation, pacing, retry/backoff, cache, rejection diagnostics, and available 5m/1h/6h/24h price/volume/transaction signals plus liquidity, market cap and FDV metadata.
 - `security.py`: cached RugCheck summary checks for normalized risk score, risk flags and reported LP-lock percentage; new entries fail closed when the report is unavailable, and no more than five new candidate reports are requested per scan.
 - `strategy.py` and `risk.py`: explainable multi-timeframe heuristic scoring, minimum pair-age checks, extreme 5m spike avoidance, and centralized entry/exit guardrails.
-- `paper_trader.py`: persistent virtual portfolio, estimated fees/slippage, atomic writes, ledger validation and accounting invariants.
+- `paper_trader.py`: persistent virtual portfolio, swap-fee/slippage/network-cost estimates, net liquidation valuation, atomic writes, ledger validation and accounting invariants.
 - `engine.py`: autonomous scan/analyze/manage/record loop, persistent timestamped market snapshots (`data/market_snapshots.jsonl`), equity history, and runtime diagnostics. Snapshot retention is bounded at 100 MiB (keeps the newest 5,000 scans when trimming).
 - `backtest.py` and `evaluation.py`: chronological replay, walk-forward validation, parameter sensitivity.
 - `dashboard.py`: local read-only monitoring UI with closed-trade count, win rate, profit factor, estimated fees, recorded-equity drawdown, and missing-position-quote warnings.

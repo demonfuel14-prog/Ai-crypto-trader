@@ -42,13 +42,17 @@ def main() -> int:
         if args.fresh_paper_run:
             archived = archive_existing_run_state(settings.data_dir)
             trader = PaperTrader(settings.data_dir, settings.starting_balance,
-                                 settings.entry_fee_pct, settings.exit_fee_pct, settings.slippage_pct)
+                                 settings.entry_fee_pct, settings.exit_fee_pct, settings.slippage_pct, settings.network_fee_usd)
             print(json.dumps({
                 "fresh_paper_run_ready": True,
                 "starting_balance_usd": trader.state["starting_balance"],
                 "position_size_usd": settings.position_size_usd,
                 "max_open_positions": ("balance-limited" if settings.max_open_positions == 0 else settings.max_open_positions),
                 "daily_loss_limit_usd": settings.daily_loss_limit_usd,
+                "entry_fee_pct": settings.entry_fee_pct,
+                "exit_fee_pct": settings.exit_fee_pct,
+                "slippage_pct_per_side": settings.slippage_pct,
+                "network_fee_usd_per_side": settings.network_fee_usd,
                 "archived_previous_run": archived,
                 "next_step": "Run main.py --dashboard to begin a clean paper session."
             }, indent=2, allow_nan=False))
@@ -66,7 +70,7 @@ def main() -> int:
             print(json.dumps(report, indent=2, allow_nan=False))
             return 0
         trader = PaperTrader(settings.data_dir, settings.starting_balance,
-                             settings.entry_fee_pct, settings.exit_fee_pct, settings.slippage_pct)
+                             settings.entry_fee_pct, settings.exit_fee_pct, settings.slippage_pct, settings.network_fee_usd)
         if args.show_status:
             print(json.dumps(trader.summary(), indent=2, allow_nan=False))
             return 0

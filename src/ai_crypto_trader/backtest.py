@@ -131,8 +131,10 @@ def run_backtest(path: str | Path, settings: Settings | None = None) -> dict:
                 continue
             execution_price = market.price_usd * (1 - settings.slippage_pct / 100)
             gross = position["quantity"] * execution_price
-            fee = gross * settings.exit_fee_pct / 100
-            proceeds = gross - fee
+            swap_fee = gross * settings.exit_fee_pct / 100
+            network_fee = settings.network_fee_usd
+            fee = swap_fee + network_fee
+            proceeds = max(0.0, gross - fee)
             pnl = proceeds - position["cost_basis"]
             cash += proceeds
             fees_paid += fee
@@ -142,7 +144,8 @@ def run_backtest(path: str | Path, settings: Settings | None = None) -> dict:
                 "entry_timestamp": position["opened_at"], "exit_timestamp": timestamp.isoformat(),
                 "entry_price": position["entry_price"], "exit_price": execution_price,
                 "quantity": position["quantity"], "entry_fee_usd": position["entry_fee"],
-                "exit_fee_usd": fee, "fees_usd": position["entry_fee"] + fee,
+                "exit_fee_usd": swap_fee, "exit_network_fee_usd": network_fee,
+                "fees_usd": position["entry_fee"] + fee,
                 "realized_pnl": pnl, "reason": reason,
                 "hold_seconds": (timestamp - position["opened_at_dt"]).total_seconds(),
             })
@@ -167,10 +170,12 @@ def run_backtest(path: str | Path, settings: Settings | None = None) -> dict:
                 break
             if daily_realized.get(day, 0.0) <= -abs(settings.daily_loss_limit_usd):
                 break
-            amount = min(settings.position_size_usd, cash)
-            fee = amount * settings.entry_fee_pct / 100
+            amount = min(settings.position_size_usd, max(0.0, (cash - settings.network_fee_usd) / (1 + settings.entry_fee_pct / 100)))
+            swap_fee = amount * settings.entry_fee_pct / 100
+            network_fee = settings.network_fee_usd
+            fee = swap_fee + network_fee
             total_cost = amount + fee
-            if amount <= 0 or total_cost > cash:
+            if amount < 1.0 or total_cost > cash:
                 continue
             execution_price = market.price_usd * (1 + settings.slippage_pct / 100)
             quantity = amount / execution_price
@@ -181,12 +186,13 @@ def run_backtest(path: str | Path, settings: Settings | None = None) -> dict:
             positions[market.address] = {
                 "symbol": market.symbol, "quantity": quantity,
                 "entry_price": execution_price, "cost_basis": total_cost,
-                "entry_fee": fee, "opened_at": timestamp.isoformat(),
+                "entry_fee": fee, "entry_swap_fee": swap_fee, "entry_network_fee": network_fee,
+                "opened_at": timestamp.isoformat(),
                 "opened_at_dt": timestamp, "last_price": market.price_usd,
             }
 
-        market_value = sum(p["quantity"] * p["last_price"] for p in positions.values())
-        equity_curve.append(cash + market_value)
+        liquidation_value = sum(max(0.0, p["quantity"] * p["last_price"] * (1 - settings.slippage_pct / 100) * (1 - settings.exit_fee_pct / 100) - settings.network_fee_usd) for p in positions.values())
+        equity_curve.append(cash + liquidation_value)
 
     wins = [t for t in closed_trades if t["realized_pnl"] > 0]
     losses = [t for t in closed_trades if t["realized_pnl"] < 0]
@@ -200,13 +206,16 @@ def run_backtest(path: str | Path, settings: Settings | None = None) -> dict:
             max_drawdown = max(max_drawdown, (peak - equity) / peak * 100)
     realized_pnl = sum(t["realized_pnl"] for t in closed_trades)
     market_value = sum(p["quantity"] * p["last_price"] for p in positions.values())
+    liquidation_value = sum(max(0.0, p["quantity"] * p["last_price"] * (1 - settings.slippage_pct / 100) * (1 - settings.exit_fee_pct / 100) - settings.network_fee_usd) for p in positions.values())
     return {
         "mode": "historical_replay_simulation",
         "snapshots": len(snapshots),
         "starting_balance": settings.starting_balance,
         "cash": cash,
         "open_positions": len(positions),
-        "ending_equity_estimate": cash + market_value,
+        "ending_equity_estimate": cash + liquidation_value,
+        "open_positions_market_value": market_value,
+        "open_positions_liquidation_value_estimate": liquidation_value,
         "closed_trade_count": len(closed_trades),
         "wins": len(wins),
         "losses": len(losses),

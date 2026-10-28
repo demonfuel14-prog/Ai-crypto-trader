@@ -25,6 +25,9 @@ def render_dashboard(data_dir):
     cash = float(state.get("cash", 0) or 0)
     stop_loss_pct = float(runtime.get("stop_loss_pct", 10.0) or 10.0)
     take_profit_pct = float(runtime.get("take_profit_pct", 20.0) or 20.0)
+    exit_fee_pct = float(runtime.get("exit_fee_pct", 0.5) or 0.0)
+    slippage_pct = float(runtime.get("slippage_pct", 1.0) or 0.0)
+    network_fee_usd = float(runtime.get("network_fee_usd", 0.01) or 0.0)
     positions = state.get("positions", {})
     trades = state.get("trades", [])
     closed_trades = [t for t in trades if isinstance(t, dict) and t.get("side") == "sell"] if isinstance(trades, list) else []
@@ -47,7 +50,7 @@ def render_dashboard(data_dir):
             max_drawdown = max(max_drawdown, (peak - point) / peak * 100)
     unquoted = runtime.get("unquoted_positions", [])
     unquoted_html = ('<div class="notice error"><span class="dot"></span><div><b>Held position quote missing</b><p>{}</p></div></div>'.format(escape(", ".join(map(str, unquoted)))) if unquoted else "")
-    rows, market_value, unrealized = [], 0.0, 0.0
+    rows, market_value, liquidation_value, unrealized = [], 0.0, 0.0, 0.0
     if isinstance(positions, dict):
         for address, p in positions.items():
             if not isinstance(p, dict):
@@ -56,8 +59,11 @@ def render_dashboard(data_dir):
             entry = float(p.get("entry_price", 0) or 0)
             price = float(p.get("last_price", entry) or entry)
             value = qty * price
-            pnl = value - float(p.get("cost_basis", 0) or 0)
+            exit_gross = value * (1 - slippage_pct / 100)
+            net_liquidation = max(0.0, exit_gross - exit_gross * exit_fee_pct / 100 - network_fee_usd)
+            pnl = net_liquidation - float(p.get("cost_basis", 0) or 0)
             market_value += value
+            liquidation_value += net_liquidation
             unrealized += pnl
             pnl_class = "positive" if pnl >= 0 else "negative"
             rows.append(
@@ -71,7 +77,7 @@ def render_dashboard(data_dir):
                     entry * (1 + take_profit_pct / 100), take_profit_pct,
                     value, pnl_class, pnl,
                     "positive" if entry > 0 and price >= entry else "negative",
-                    (price / entry - 1) * 100 if entry > 0 else 0.0
+                    (pnl / float(p.get("cost_basis", 0) or 0) * 100) if float(p.get("cost_basis", 0) or 0) > 0 else 0.0
                 )
             )
     trade_rows = []
@@ -133,7 +139,7 @@ def render_dashboard(data_dir):
         for item in brain.get("insights", [])[:3] if isinstance(item, dict)
     ) or "Collecting trade outcomes; insights appear after at least five matching trades.")
     starting_balance = float(state.get("starting_balance", 100) or 100)
-    equity = cash + market_value
+    equity = cash + liquidation_value
     equity_change = equity - starting_balance
     equity_class = "positive" if equity_change >= 0 else "negative"
     chart_equities = equity_points[-100:] or [starting_balance]
@@ -211,11 +217,11 @@ footer{display:flex;justify-content:space-between;gap:12px;margin-top:26px;paddi
 <div class="card"><div class="metrichead">Closed trades</div><div class="value" data-live="closed-count">CLOSEDCOUNT</div><div class="hint">Completed paper positions</div></div>
 <div class="card"><div class="metrichead">Win rate</div><div class="value" data-live="win-rate">WINRATE</div><div class="hint">Winners / all closed trades</div></div>
 <div class="card"><div class="metrichead">Profit factor</div><div class="value" data-live="profit-factor">PROFITFACTOR</div><div class="hint">Gross wins / gross losses</div></div>
-<div class="card"><div class="metrichead">Fees paid est.</div><div class="value" data-live="fees-total">FEESTOTAL</div><div class="hint">Entry and exit estimates</div></div>
+<div class="card"><div class="metrichead">Fees paid est.</div><div class="value" data-live="fees-total">FEESTOTAL</div><div class="hint">Swap fees plus network-fee estimates</div></div>
 <div class="card"><div class="metrichead">Max drawdown</div><div class="value" data-live="drawdown">DRAWDOWN</div><div class="hint">From recorded equity snapshots</div></div>
 </div>
-<div class="sectionhead" id="performance"><div><h2>Total P&amp;L</h2><p>Portfolio equity minus starting balance, including marked open positions.</p></div><span class="count">LAST 100 SCANS</span></div>
-<div class="card pnl-card"><div class="pnl-head"><div><div class="metrichead">Total portfolio P&amp;L</div><div class="value EQUITYCLASS" data-live="pnl-total">EQUITYCHANGE</div></div><div class="pnl-legend"><span></span>Simulated equity change</div></div><div id="pnl-chart" data-live="pnl-chart">PNLCHART</div><div class="hint">Historical points are recorded scan snapshots. The latest point includes current marked open positions; missing quotes can make this estimate stale.</div></div>
+<div class="sectionhead" id="performance"><div><h2>Total P&amp;L</h2><p>Estimated liquidation equity minus starting balance, after modeled exit costs.</p></div><span class="count">LAST 100 SCANS</span></div>
+<div class="card pnl-card"><div class="pnl-head"><div><div class="metrichead">Total portfolio P&amp;L</div><div class="value EQUITYCLASS" data-live="pnl-total">EQUITYCHANGE</div></div><div class="pnl-legend"><span></span>Simulated equity change</div></div><div id="pnl-chart" data-live="pnl-chart">PNLCHART</div><div class="hint">Historical points are recorded scan snapshots. The latest point estimates net liquidation of open positions; missing quotes can make this estimate stale.</div></div>
 <div class="sectionhead" id="positions"><div><h2>Open paper positions</h2><p>Current simulated holdings and estimated value.</p></div><span class="count">COUNT OPEN</span></div>
 <div class="panel tablewrap"><table><thead><tr><th>Asset / mint</th><th>Entry price</th><th>Mark price</th><th>Stop loss</th><th>Take profit</th><th>Market value</th><th>Unrealized P&amp;L</th><th>Return</th></tr></thead><tbody data-live="position-rows">ROWS</tbody></table></div>
 <div class="sectionhead" id="activity"><div><h2>Recent paper activity</h2><p>Latest paper orders recorded by the strategy.</p></div><span class="count">LAST 12 EVENTS</span></div>

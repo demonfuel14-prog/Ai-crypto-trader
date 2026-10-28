@@ -2,7 +2,7 @@
 
 Last updated: 2026-10-28
 Project: demonfuel14-prog/Ai-crypto-trader
-Current state: Phases 0 and 6 implemented; Phases 1–5 have code in place, with Windows/local-network acceptance checks still required. Recent CI runs cover dashboard, evaluation, diagnostics, env-file loading, and ledger recovery; see the latest Actions run before claiming final test status.
+Current state: Phases 0 and 6 implemented; Phases 1–5 have code in place, with Windows/local-network acceptance checks still required. GitHub Actions run 40630522907 passed all 41 tests on Python 3.11 and 3.12: https://github.com/demonfuel14-prog/Ai-crypto-trader/actions/runs/40630522907.
 
 ## Mission
 Build a clean, modular Solana market research and autonomous paper-trading agent inspired by the user's video. It discovers markets, validates untrusted data, scores opportunities, applies centralized risk controls, simulates entries/exits, persists an auditable ledger, and exposes a local monitoring dashboard. Runs on the user's Windows PC; always-on hosting is not required.
@@ -67,5 +67,5 @@ Build a clean, modular Solana market research and autonomous paper-trading agent
 - Repository: `demonfuel14-prog/Ai-crypto-trader`, default branch `main`.
 - Local clone reported by user: `C:\Users\remin\Projects\Ai-crypto-trader`.
 - Current feature additions: dashboard/runtime status, market rejection diagnostics, walk-forward and parameter sensitivity reports, safe `.env` loader, orphan-temp ledger recovery tests.
-- CI status: check newest run at https://github.com/demonfuel14-prog/Ai-crypto-trader/actions before declaring all tests green. Prior green run 40630030219 covered dashboard rendering; prior green run 40630098075 covered CLI integration; subsequent additions are pending validation at time of this edit.
+- CI status: GitHub Actions run 40630522907 passed 41 tests on Python 3.11 and 3.12, including dashboard rendering, evaluation, market diagnostics, safe env loading, interrupted-write recovery, and the expanded offline replay fixture.
 - Manual check needed: user's local Windows smoke test and real public endpoint.

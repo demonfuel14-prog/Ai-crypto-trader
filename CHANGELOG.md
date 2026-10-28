@@ -2,37 +2,34 @@
 
 All meaningful changes and validation results should be recorded here.
 
+## 2026-10-28 — Phase 2–6 reliability, evaluation, and monitoring
+- Added runtime status persistence with atomic writes, scan result/error visibility, local observation timestamps, explicit upstream quote-freshness caveat, and market validation diagnostics.
+- Added counts for malformed pair responses, rejected pairs, non-Solana pairs, base-token mismatches, invalid price/pair identifiers, and accepted/rejected token profiles.
+- Added a read-only localhost dashboard with paper-mode label, cash/equity and PnL estimates, open positions, latest scan/error, freshness caveat, validation diagnostics, and recent paper-trade activity. It cannot place trades or change risk limits.
+- Added chronological walk-forward validation windows and parameter-sensitivity comparisons for nearby score/liquidity thresholds. Each validation fold resets virtual balance; the fixed heuristic is not trained or optimized on the warm-up data.
+- Added dependency-free local `.env` parsing for `TRADER_*` settings; existing environment variables take precedence and other keys are rejected.
+- Added tests for dashboard output/localhost-only binding, evaluation splits, market rejection diagnostics, safe env loading, and recovery when an orphan temporary state file exists.
+- Added operator commands for dashboard, replay, walk-forward, and robustness analysis.
+- CI runs are triggered on each repository change; latest test run must be checked before final acceptance.
+- Remaining: Windows local smoke test, real endpoint validation, representative historical data, upstream quote timestamps/provider abstraction, and optional external notifications. Partial exits remain deferred.
+
 ## 2026-10-28 — Phase 4 first historical replay
 - Added a deterministic JSONL replay runner with timezone-aware, strictly increasing timestamps and market input validation.
-- Replay reports closed trades, realized PnL, win rate, profit factor, estimated fees, max drawdown, average hold time, and ending equity estimate.
+- Replay reports closed trade count, realized PnL, win rate, profit factor, estimated fees, max drawdown, average hold time, and ending equity estimate.
 - Added CLI mode `main.py --backtest examples/sample_snapshots.jsonl`; it does not initialize or modify the paper portfolio state.
-- Added a small example dataset and five offline replay tests, including a regression test that runs the bundled dataset with default settings.
-- Validation: GitHub Actions run 40629250950 passed 31 tests on Python 3.11 and 3.12; CLI integration run 40629097905 passed.
-- Remaining: walk-forward validation, parameter robustness, data-gap analysis, and more detailed accounting tests. Replay output is not a profitability guarantee.
+- Added a small example dataset and offline replay tests. The sample is a smoke-test fixture, not a meaningful performance sample.
+- Earlier validation: GitHub Actions run 40629250950 passed 31 tests on Python 3.11 and 3.12; CLI integration run 40629097905 passed.
+- Remaining: broader representative out-of-sample data; no profitability claim is justified.
 
 ## 2026-10-28 — Phase 3 paper-ledger hardening
 - Added strict persisted-state validation for expected schemas, finite numbers, positive prices/quantities, non-negative costs, and matching position keys.
-- Added a ledger invariant: cash plus open-position cost basis must equal starting balance plus realized PnL within rounding tolerance.
+- Added a ledger invariant: cash plus open-position cost basis equals starting balance plus realized PnL within rounding tolerance.
 - Rejects NaN/Infinity order values and impossible slippage settings; JSON persistence disallows non-standard NaN/Infinity values.
 - Added regression tests for corrupt cash, mismatched accounting, non-finite orders, and configuration bounds.
-- Validation: GitHub Actions run 40628868784 passed on Python 3.11 and 3.12, 26 tests on each version.
-- Remaining: partial exits are not implemented; add only with explicit cost-basis allocation tests.
+- Atomic writes use a temporary file and replace the prior ledger only after successful serialization. Partial exits are not implemented.
 
 ## 2026-10-28 — Phase 2 market-data resilience
-- Added configurable request pacing (default 250 ms between network requests), 15-second in-memory successful-response cache, and bounded exponential retry backoff for transient transport errors, HTTP 429, and HTTP 5xx responses.
-- Ordinary client errors (for example HTTP 400) are not retried; failed responses are not cached.
+- Added configurable request pacing, a 15-second in-memory successful-response cache, and bounded exponential backoff for transient transport errors, HTTP 429, and HTTP 5xx.
+- Ordinary client errors are not retried; failed responses are not cached.
 - Added tests for transient retries, cache reuse, and non-retryable client errors.
-- Added environment settings and operator documentation for retry, pacing, and cache behavior.
-- Validation: GitHub Actions run 40628568146 passed on Python 3.11 and 3.12, with 16 tests passing on each version. An initial syntax error in engine wiring was caught by CI and fixed before this green run.
-- Remaining: freshness visibility, stricter pair-age/data validation, and provider abstraction.
-
-## 2026-10-28 — Phase 1 foundation
-- Added modular Python package: config, DexScreener market-data adapter, explainable strategy scoring, risk manager, persistent paper trader, and autonomous scan/manage cycle.
-- Added CLI flags for one-cycle paper smoke tests and portfolio status.
-- Added Windows batch launcher, environment template, operating guide, and GitHub Actions test workflow.
-- Added tests for strategy eligibility, risk gates, API response validation, paper accounting and restart persistence, market-data outage handling, and avoiding same-cycle re-entry after exit.
-- Hardened data parsing to reject non-finite numeric values and prevent symbol/price mismatches when a researched token is only the quote token.
-- Fixed a floating-point threshold edge case found by CI tests.
-- Validation: GitHub Actions run 40626878454 passed on Python 3.11 and 3.12; 13 unit tests passed on each version. Workflow URL: https://github.com/demonfuel14-prog/Ai-crypto-trader/actions/runs/40626878454
-- Important limitation: this validates CI unit tests only. The user's Windows environment and live market-data endpoint have not yet been smoke-tested. No real trading or wallet functionality exists.
-- Next: user runs the clean Windows setup and test commands in docs/OPERATIONS.md, then a one-cycle paper smoke test. After that, harden data pacing/cache/retry and build replay-based evaluation.
+- Remaining: upstream quote timestamp unavailable; local observed time must not be confused with provider freshness.

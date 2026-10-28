@@ -67,6 +67,30 @@ class MarketDataTests(unittest.TestCase):
         self.assertEqual(client.discover_addresses(), ["mintA"])
         self.assertEqual(session.get.call_count, 1)
 
+
+    def test_fetch_markets_exposes_rejection_diagnostics(self):
+        session = Mock()
+        session.get.side_effect = [
+            Response([{"chainId": "solana", "tokenAddress": "mintA"}]),
+            Response({"pairs": [
+                {"chainId": "solana", "baseToken": {"address": "mintA", "symbol": "TEST", "name": "Test"},
+                 "pairAddress": "pairA", "priceUsd": "1", "liquidity": {"usd": 20000},
+                 "volume": {"h24": 30000}, "txns": {"h24": {"buys": 30, "sells": 10}}},
+                {"chainId": "ethereum", "baseToken": {"address": "mintA"}, "pairAddress": "other", "priceUsd": "1"},
+                {"chainId": "solana", "baseToken": {"address": "quoteToken"}, "pairAddress": "wrong", "priceUsd": "1"},
+                {"chainId": "solana", "baseToken": {"address": "mintA"}, "pairAddress": "", "priceUsd": "0"},
+                None,
+            ]}),
+        ]
+        client = DexScreenerClient(session=session, min_request_interval_seconds=0)
+        markets = client.fetch_markets()
+        self.assertEqual(len(markets), 1)
+        self.assertEqual(client.last_diagnostics["accepted_tokens"], 1)
+        self.assertEqual(client.last_diagnostics["non_solana_pairs"], 1)
+        self.assertEqual(client.last_diagnostics["base_token_mismatches"], 1)
+        self.assertEqual(client.last_diagnostics["invalid_price_or_pair_id"], 1)
+        self.assertEqual(client.last_diagnostics["rejected_pairs"], 1)
+
     def test_non_retryable_client_error_is_not_retried(self):
         session = Mock()
         session.get.return_value = Response({}, status=400)

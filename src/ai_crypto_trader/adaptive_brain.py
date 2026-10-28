@@ -108,6 +108,7 @@ class AdaptiveBrain:
     def record_exit(self, address, pnl, cost_basis, reason):
         """Attach a closed trade outcome to the conditions observed at entry."""
         entry = self.state.get("open_entries", {}).pop(address, None)
+        missing_entry_memory = entry is None
         if entry is None:
             entry = {"address": address, "symbol": address, "features": {}, "entry_score": 0.0,
                      "entered_at": None, "entry_reasons": [], "strategy_score_threshold": self.active_min_score}
@@ -120,6 +121,7 @@ class AdaptiveBrain:
             "exit_reason": str(reason)[:200],
             "cost_basis_usd": basis,
             "won": _number(pnl) > 0,
+            "entry_memory_missing": missing_entry_memory,
         })
         self.state["closed_trades"].append(record)
         # Keep persistent learning memory bounded.
@@ -143,23 +145,31 @@ class AdaptiveBrain:
         }
 
     def _analyze_and_tune(self):
-        trades = self.state["closed_trades"]
+        all_trades = self.state["closed_trades"]
+        # Legacy closes without matching entry-time features still count in portfolio
+        # statistics, but must not contaminate threshold comparisons.
+        trades = [
+            trade for trade in all_trades
+            if not trade.get("entry_memory_missing", False)
+            and _number(trade.get("entry_score")) > 0
+        ]
         count = len(trades)
-        pnls = [_number(t.get("realized_pnl_usd")) for t in trades]
-        wins = [p for p in pnls if p > 0]
-        losses = [p for p in pnls if p < 0]
+        all_pnls = [_number(t.get("realized_pnl_usd")) for t in all_trades]
+        wins = [p for p in all_pnls if p > 0]
+        losses = [p for p in all_pnls if p < 0]
         gross_profit = sum(wins)
         gross_loss = abs(sum(losses))
         summary = {
             "updated_at": _now(),
-            "closed_trades": count,
+            "closed_trades": len(all_trades),
+            "learning_sample_trades": count,
             "wins": len(wins),
             "losses": len(losses),
-            "breakeven": count - len(wins) - len(losses),
-            "realized_pnl_usd": round(sum(pnls), 6),
-            "win_rate_pct": round(len(wins) / count * 100, 3) if count else 0.0,
+            "breakeven": len(all_trades) - len(wins) - len(losses),
+            "realized_pnl_usd": round(sum(all_pnls), 6),
+            "win_rate_pct": round(len(wins) / len(all_pnls) * 100, 3) if all_pnls else 0.0,
             "profit_factor": round(gross_profit / gross_loss, 4) if gross_loss else (None if not gross_profit else "infinite"),
-            "avg_return_pct": round(sum(_number(t.get("return_pct_after_costs")) for t in trades) / count, 4) if count else 0.0,
+            "avg_return_pct": round(sum(_number(t.get("return_pct_after_costs")) for t in all_trades) / len(all_trades), 4) if all_trades else 0.0,
             "active_min_score": self.active_min_score,
             "tuning_status": "collecting evidence",
             "threshold_comparison": [],
@@ -185,7 +195,9 @@ class AdaptiveBrain:
                     })
             summary["insights"].sort(key=lambda x: (x["avg_return_pct"], x["sample_size"]))
         if count < self.MIN_CLOSED_FOR_TUNING:
-            summary["tuning_status"] = f"learning; need {self.MIN_CLOSED_FOR_TUNING - count} more closed trades before testing changes"
+            summary["tuning_status"] = (
+                f"learning; need {self.MIN_CLOSED_FOR_TUNING - count} more feature-matched closed trades before testing changes"
+            )
             self.state["last_analysis"] = summary
             return
 

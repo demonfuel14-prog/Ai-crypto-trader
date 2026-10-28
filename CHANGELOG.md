@@ -1,5 +1,12 @@
 # Changelog
 
+## Overnight $100 paper-readiness audit
+
+- Set defaults to a $100 paper balance, $10 position size, and $5 daily realized-loss entry lockout.
+- Added an explicit fresh-run command that archives prior ledger, brain, runtime status, and market snapshots before initializing a clean paper account.
+- Excluded closes without entry-feature memory from adaptive threshold tuning and added a positive tuning-path regression test.
+
+
 All meaningful changes and validation results should be recorded here.
 
 ## 2026-10-28 — Phase 2–6 reliability, evaluation, and monitoring
@@ -29,7 +36,7 @@ All meaningful changes and validation results should be recorded here.
 - Atomic writes use a temporary file and replace the prior ledger only after successful serialization. Partial exits are not implemented.
 
 ## 2026-10-28 — Phase 2 market-data resilience
-- Added configurable request pacing, a 15-second in-memory successful-response cache, and bounded exponential backoff for transient transport errors, HTTP 429, and HTTP 5xx.
+- Added configurable request pacing, a 5-second in-memory successful-response cache, and bounded exponential backoff for transient transport errors, HTTP 429, and HTTP 5xx.
 - Ordinary client errors are not retried; failed responses are not cached.
 - Added tests for transient retries, cache reuse, and non-retryable client errors.
 - Remaining: upstream quote timestamp unavailable; local observed time must not be confused with provider freshness.

@@ -10,6 +10,10 @@ class SettingsTests(unittest.TestCase):
         with patch.dict(os.environ, {}, clear=True):
             settings = Settings.from_env()
         self.assertEqual(settings.poll_seconds, 10)
+        self.assertEqual(settings.starting_balance, 100.0)
+        self.assertEqual(settings.position_size_usd, 10.0)
+        self.assertEqual(settings.max_open_positions, 3)
+        self.assertEqual(settings.daily_loss_limit_usd, 5.0)
         self.assertEqual(settings.http_max_retries, 2)
         self.assertEqual(settings.http_min_request_interval_seconds, 0.25)
         self.assertEqual(settings.market_cache_ttl_seconds, 5.0)

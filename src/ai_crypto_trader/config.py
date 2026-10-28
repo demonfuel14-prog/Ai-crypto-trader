@@ -30,8 +30,8 @@ def _int(name: str, default: int) -> int:
 class Settings:
     data_dir: str = "data"
     poll_seconds: int = 10
-    starting_balance: float = 1000.0
-    position_size_usd: float = 25.0
+    starting_balance: float = 100.0
+    position_size_usd: float = 10.0
     max_open_positions: int = 3
     min_liquidity_usd: float = 20000.0
     min_volume_24h_usd: float = 15000.0
@@ -39,7 +39,7 @@ class Settings:
     min_score: float = 65.0
     stop_loss_pct: float = 10.0
     take_profit_pct: float = 20.0
-    daily_loss_limit_usd: float = 50.0
+    daily_loss_limit_usd: float = 5.0
     entry_fee_pct: float = 0.5
     exit_fee_pct: float = 0.5
     slippage_pct: float = 1.0
@@ -54,8 +54,8 @@ class Settings:
         settings = cls(
             data_dir=os.getenv("TRADER_DATA_DIR", "data"),
             poll_seconds=_int("TRADER_POLL_SECONDS", 10),
-            starting_balance=_float("TRADER_STARTING_BALANCE", 1000.0),
-            position_size_usd=_float("TRADER_POSITION_SIZE_USD", 25.0),
+            starting_balance=_float("TRADER_STARTING_BALANCE", 100.0),
+            position_size_usd=_float("TRADER_POSITION_SIZE_USD", 10.0),
             max_open_positions=_int("TRADER_MAX_OPEN_POSITIONS", 3),
             min_liquidity_usd=_float("TRADER_MIN_LIQUIDITY_USD", 20000.0),
             min_volume_24h_usd=_float("TRADER_MIN_VOLUME_24H_USD", 15000.0),
@@ -63,7 +63,7 @@ class Settings:
             min_score=_float("TRADER_MIN_SCORE", 65.0),
             stop_loss_pct=_float("TRADER_STOP_LOSS_PCT", 10.0),
             take_profit_pct=_float("TRADER_TAKE_PROFIT_PCT", 20.0),
-            daily_loss_limit_usd=_float("TRADER_DAILY_LOSS_LIMIT_USD", 50.0),
+            daily_loss_limit_usd=_float("TRADER_DAILY_LOSS_LIMIT_USD", 5.0),
             entry_fee_pct=_float("TRADER_ENTRY_FEE_PCT", 0.5),
             exit_fee_pct=_float("TRADER_EXIT_FEE_PCT", 0.5),
             slippage_pct=_float("TRADER_SLIPPAGE_PCT", 1.0),

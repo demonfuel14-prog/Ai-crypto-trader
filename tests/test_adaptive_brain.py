@@ -43,11 +43,33 @@ class AdaptiveBrainTests(unittest.TestCase):
             self.assertEqual(report["active_min_score"], 65)
             self.assertIn("need 35 more", report["tuning_status"])
 
-    def test_closed_trade_without_entry_memory_is_safe(self):
+    def test_closed_trade_without_entry_memory_is_safe_and_not_used_for_tuning(self):
         with tempfile.TemporaryDirectory() as tmp:
             brain = AdaptiveBrain(tmp, 65)
             brain.record_exit("old-position", -2, 25, "legacy position")
-            self.assertEqual(brain.report()["losses"], 1)
+            report = brain.report()
+            self.assertEqual(report["losses"], 1)
+            self.assertEqual(report["closed_trades"], 1)
+            self.assertEqual(report["learning_sample_trades"], 0)
+            self.assertIn("need 40 more", report["tuning_status"])
+
+    def test_threshold_tuning_uses_chronological_holdout_when_evidence_supports_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            brain = AdaptiveBrain(tmp, 65)
+            for i in range(48):
+                score_group = i % 4
+                market = sample_market(f"mint{i}")
+                score = 65 if score_group == 0 else 70 if score_group in (1, 2) else 75
+                pnl = -1.0 if score_group in (0, 3) else 1.0
+                brain.record_entry(market, score, ["synthetic test"])
+                brain.record_exit(f"mint{i}", pnl, 25, "test close")
+            report = brain.report()
+            self.assertEqual(report["learning_sample_trades"], 48)
+            self.assertEqual(report["active_min_score"], 70.0)
+            self.assertEqual(brain.state["events"][0]["from"], 65.0)
+            self.assertEqual(brain.state["events"][0]["to"], 70.0)
+            reloaded = AdaptiveBrain(tmp, 65)
+            self.assertEqual(reloaded.active_min_score, 70.0)
 
 
 if __name__ == "__main__":

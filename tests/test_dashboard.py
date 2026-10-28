@@ -63,16 +63,17 @@ class DashboardTests(unittest.TestCase):
                 "events": [],
                 "last_analysis": {
                     "closed_trades": 7,
+                    "learning_sample_trades": 5,
                     "active_min_score": 65.0,
                     "tuning_status": "learning; need 33 more closed trades before testing changes",
                     "insights": [],
                 },
             }), encoding="utf-8")
             html = render_dashboard(tmp)
-            self.assertIn('Closed trades learned</span><b data-live="brain-closed">7</b>', html)
+            self.assertIn('Closed trades / learning samples</span><b data-live="brain-closed">7 / 5</b>', html)
             self.assertIn('Active entry score threshold</span><b data-live="brain-score">65.0</b>', html)
             self.assertIn("need 33 more closed trades", html)
-            for placeholder in ("BRAINCLOSED", "BRAINSCORE", "BRAINTUNING", "BRAININSIGHTS"):
+            for placeholder in ("BRAINCLOSED", "BRAINSAMPLES", "BRAINSCORE", "BRAINTUNING", "BRAININSIGHTS"):
                 self.assertNotIn(placeholder, html)
             self.assertNotIn(r"\\n<div", html)
 

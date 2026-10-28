@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from ai_crypto_trader.market_data import Market
-from ai_crypto_trader.paper_trader import PaperTrader
+from ai_crypto_trader.paper_trader import PaperTrader, archive_existing_run_state
 
 
 def market(price=2.0):
@@ -10,6 +10,21 @@ def market(price=2.0):
 
 
 class PaperTraderTests(unittest.TestCase):
+    def test_fresh_run_archives_all_previous_state_before_reset(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            names = ("paper_state.json", "adaptive_brain.json", "runtime_status.json", "market_snapshots.jsonl")
+            for name in names:
+                Path(tmp, name).write_text(name, encoding="utf-8")
+            archive = archive_existing_run_state(tmp)
+            self.assertIsNotNone(archive)
+            self.assertTrue(Path(archive).is_dir())
+            for name in names:
+                self.assertFalse(Path(tmp, name).exists())
+                self.assertEqual(Path(archive, name).read_text(encoding="utf-8"), name)
+
+    def test_fresh_run_without_existing_state_is_safe(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertIsNone(archive_existing_run_state(tmp))
     def test_buy_sell_and_restart_persist_state(self):
         with tempfile.TemporaryDirectory() as tmp:
             trader = PaperTrader(tmp, 1000, entry_fee_pct=0.5, exit_fee_pct=0.5, slippage_pct=0)

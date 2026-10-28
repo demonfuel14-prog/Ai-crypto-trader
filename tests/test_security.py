@@ -55,6 +55,14 @@ class SecurityTests(unittest.TestCase):
         client, _ = self.client({"risks": [], "lpLockedPct": 100})
         self.assertIsNone(client.check_token("mintA"))
 
+    def test_non_finite_score_fails_closed(self):
+        client, _ = self.client({"score_normalised": float("nan"), "lpLockedPct": 100, "risks": []})
+        self.assertIsNone(client.check_token("mintA"))
+
+    def test_out_of_range_lp_lock_report_fails_closed(self):
+        client, _ = self.client({"score_normalised": 10, "lpLockedPct": float("inf"), "risks": []})
+        self.assertIsNone(client.check_token("mintA"))
+
 
 if __name__ == "__main__":
     unittest.main()

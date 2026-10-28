@@ -36,7 +36,27 @@ Open [http://127.0.0.1:8765](http://127.0.0.1:8765). The read-only dashboard upd
 
 Replay requires timestamped JSONL snapshots in strict chronological order. Once the bot has collected enough real scans, run `.\.venv\Scripts\python.exe main.py --backtest data/market_snapshots.jsonl` to evaluate its observed market history; the file is created after the first successful scan. Walk-forward runs successive later windows with fresh simulated balances; robustness compares nearby score/liquidity thresholds. These tools use supplied data only, do not alter the live paper ledger, and do not prove profitability. The bundled example is a smoke-test fixture, not a meaningful performance sample.
 
-## Adaptive learning brain\n\nThe paper engine now writes `data/adaptive_brain.json`, linking entry-time market features and the strategy score to each completed paper trade. It tracks after-cost realized PnL, wins/losses, returns, exit reasons, and descriptive outcomes for selected market patterns. The dashboard shows the brain status and its active entry-score threshold.\n\nThe brain starts learning immediately, but it does **not** retune on a handful of trades: it waits for at least 40 completed paper trades, then compares a small set of score thresholds using a chronological 70%/30% split and a minimum holdout sample. It only changes the active score threshold if an alternative improves average holdout return after costs without materially degrading win rate; otherwise it keeps the current threshold. Changes and recent evidence are persisted. Other risk limits, security gates, liquidity/age gates, position sizing, and exit protections are not automatically relaxed. This is cautious online strategy adaptation, not a trained neural network, and historical trade selection can bias comparisons. The brain cannot guarantee improvement or profit; leave it in paper mode while collecting enough observations. Existing open positions from before the brain was installed may not have entry feature memory.\n\n## Architecture\n
+## Adaptive learning brain
+
+The paper engine writes `data/adaptive_brain.json`, linking entry-time market features and strategy score to each completed paper trade. It tracks after-cost realized PnL, wins/losses, returns, exit reasons, and descriptive outcomes for selected market patterns. The dashboard shows brain status and the active entry-score threshold.
+
+The brain records observations immediately but waits for at least 40 **feature-matched** closed trades before considering a threshold change. It compares a small set of score thresholds using a chronological 70%/30% split and minimum train/holdout sample sizes. It only changes the active score threshold if an alternative improves average holdout return after costs without materially degrading win rate; otherwise it keeps the current threshold. Legacy closes with no saved entry memory count in portfolio statistics but are excluded from threshold tuning. Risk limits, security gates, liquidity/age gates, position sizing, and exit protections are never loosened automatically. This is cautious heuristic adaptation, not a trained neural network, and historical trade selection can bias comparisons. It cannot guarantee improvement or profit.
+
+## Fresh $100 paper session
+
+The default starting balance is **$100**, with a **$10 position size**, up to **3 open positions**, and a **$5 daily realized-loss entry lockout**. Existing `.env` values and PowerShell environment variables override these defaults. Check `.env` before starting if you have run an older version.
+
+To preserve the previous run while starting clean, stop any running bot with Ctrl+C, then run this once:
+```powershell
+.\.venv\Scripts\python.exe main.py --fresh-paper-run
+```
+It archives the previous paper ledger, adaptive brain, runtime status, and market snapshots under `data/archives/`, then initializes a new paper ledger and exits. Check the printed `starting_balance_usd` is `100.0`; if not, change `TRADER_STARTING_BALANCE=100` in `.env` (and make sure no PowerShell variable overrides it) before running the command again. Then start the overnight paper session with:
+```powershell
+.\.venv\Scripts\python.exe main.py --dashboard
+```
+Keep the PC awake, online, and the terminal open. The bot cannot run while the PC sleeps or is off.
+
+## Architecture\n
 - `market_data.py`: DexScreener discovery, Solana pair validation, pacing, retry/backoff, cache, rejection diagnostics, and available 5m/1h/6h/24h price/volume/transaction signals plus liquidity, market cap and FDV metadata.
 - `security.py`: cached RugCheck summary checks for normalized risk score, risk flags and reported LP-lock percentage; new entries fail closed when the report is unavailable, and no more than five new candidate reports are requested per scan.
 - `strategy.py` and `risk.py`: explainable multi-timeframe heuristic scoring, minimum pair-age checks, extreme 5m spike avoidance, and centralized entry/exit guardrails.

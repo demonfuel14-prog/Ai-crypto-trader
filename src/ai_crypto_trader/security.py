@@ -1,6 +1,7 @@
 """Cached, fail-closed RugCheck token risk screening (public read endpoint)."""
 from dataclasses import dataclass
 import logging
+import math
 import time
 from typing import Any
 
@@ -19,10 +20,15 @@ class SecurityReport:
 
     @property
     def allowed(self) -> bool:
+        if not math.isfinite(self.score_normalised) or not 0 <= self.score_normalised <= 100:
+            return False
         if self.score_normalised >= 50:
             return False
-        if self.lp_locked_pct is not None and self.lp_locked_pct < 10:
-            return False
+        if self.lp_locked_pct is not None:
+            if not math.isfinite(self.lp_locked_pct) or not 0 <= self.lp_locked_pct <= 100:
+                return False
+            if self.lp_locked_pct < 10:
+                return False
         for risk in self.risks:
             level = risk.get("level", "").lower()
             name = risk.get("name", "").lower()
@@ -71,11 +77,14 @@ class RugCheckClient:
             if not isinstance(payload, dict):
                 return None
             score = payload.get("score_normalised", payload.get("score_normalized"))
-            if not isinstance(score, (int, float)) or isinstance(score, bool):
+            if (not isinstance(score, (int, float)) or isinstance(score, bool)
+                    or not math.isfinite(float(score)) or not 0 <= float(score) <= 100):
                 return None
             lp_locked = payload.get("lpLockedPct")
-            if not isinstance(lp_locked, (int, float)) or isinstance(lp_locked, bool):
-                lp_locked = None
+            if lp_locked is not None:
+                if (not isinstance(lp_locked, (int, float)) or isinstance(lp_locked, bool)
+                        or not math.isfinite(float(lp_locked)) or not 0 <= float(lp_locked) <= 100):
+                    return None
             raw_risks = payload.get("risks", [])
             if not isinstance(raw_risks, list):
                 return None
@@ -94,6 +103,6 @@ class RugCheckClient:
             )
             self._cache[mint] = (self.clock(), report)
             return report
-        except (requests.RequestException, ValueError, TypeError) as exc:
+        except (requests.RequestException, ValueError, TypeError, OverflowError) as exc:
             log.warning("RugCheck unavailable for %s: %s", mint, exc)
             return None

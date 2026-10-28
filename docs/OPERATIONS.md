@@ -51,9 +51,9 @@ notepad .env
 The defaults are a $100 starting balance, $10 per position, up to three open positions, and a $5 daily realized-loss lockout on new entries. Existing `.env` values and PowerShell environment variables override defaults; verify the effective values printed by the fresh-run command.
 
 1. Stop any running bot with Ctrl+C.
-2. Run ` .\.venv\Scripts\python.exe main.py --fresh-paper-run` (remove the leading space when copying). This archives the prior paper ledger, brain, runtime status, and market snapshots to `data/archives/`, initializes a clean paper ledger, and exits.
+2. Run `.\.venv\Scripts\python.exe main.py --fresh-paper-run`. This archives the prior paper ledger, brain, runtime status, and market snapshots to `data/archives/`, initializes a clean paper ledger, and exits.
 3. Confirm the output shows `starting_balance_usd: 100.0`. If it does not, set `TRADER_STARTING_BALANCE=100`, `TRADER_POSITION_SIZE_USD=10`, and `TRADER_DAILY_LOSS_LIMIT_USD=5` in `.env`, and check for overriding PowerShell variables.
-4. Start ` .\.venv\Scripts\python.exe main.py --dashboard` (again, remove the leading space when copying) and open the local dashboard.
+4. Start `.\.venv\Scripts\python.exe main.py --dashboard` and open the local dashboard.
 5. Keep the PC awake, connected to the internet, and the terminal open. Check the dashboard for successful scans, fresh local scan times, unquoted positions, security skips, and the adaptive brain's learning status.
 
 The brain learns only from closed paper trades with matching entry-time feature memory. It requires 40 such closes before considering a score-threshold adjustment. An overnight run may not generate enough completed trades to tune; that is expected, not a malfunction. Never delete state files manually; the reset command archives them first.

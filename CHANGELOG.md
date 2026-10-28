@@ -7,7 +7,7 @@ All meaningful changes and validation results should be recorded here.
 - Ordinary client errors (for example HTTP 400) are not retried; failed responses are not cached.
 - Added tests for transient retries, cache reuse, and non-retryable client errors.
 - Added environment settings and operator documentation for retry, pacing, and cache behavior.
-- Validation status: GitHub Actions runs were triggered for the new code and tests; check the latest run before claiming this milestone fully passes.
+- Validation: GitHub Actions run 40628568146 passed on Python 3.11 and 3.12, with 16 tests passing on each version. An initial syntax error in engine wiring was caught by CI and fixed before this green run.
 - Remaining: freshness visibility, stricter pair-age/data validation, and provider abstraction.
 
 ## 2026-10-28 — Phase 1 foundation

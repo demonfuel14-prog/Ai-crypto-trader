@@ -266,6 +266,7 @@ class TradingEngine:
             security_checks=security_checks,
             security_rejected=security_rejected,
             security_unavailable=security_unavailable,
+            candidate_offset=((candidate_offset + 5) % len(ranked)) if ranked else 0,
             entry_fee_pct=self.settings.entry_fee_pct,
             exit_fee_pct=self.settings.exit_fee_pct,
             slippage_pct=self.settings.slippage_pct,

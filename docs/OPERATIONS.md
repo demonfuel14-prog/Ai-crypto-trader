@@ -13,7 +13,7 @@
 You may also double-click run_windows.bat for continuous paper-only operation. It installs the small runtime dependency if needed. Use Ctrl+C to stop it.
 
 ## Configuration
-Copy .env.example to .env only if using a local environment loader in a future version; the current runner reads environment variables directly and does not automatically load .env. In PowerShell, set a variable for the current terminal with $env:TRADER_POLL_SECONDS = "60". Environment values are documented in .env.example.
+Copy .env.example to .env only if using a local environment loader in a future version; the current runner reads environment variables directly and does not automatically load .env. In PowerShell, set a variable for the current terminal with $env:TRADER_POLL_SECONDS = "60". Environment values are documented in .env.example. `TRADER_MIN_PAIR_AGE_MINUTES` defaults to `0` (no minimum-age filter); setting it above zero excludes pairs that are younger than the threshold or whose creation age cannot be verified. Future-dated pair timestamps are always rejected.
 
 ## Files
 - data/paper_state.json — persistent virtual cash, positions, and trade ledger.

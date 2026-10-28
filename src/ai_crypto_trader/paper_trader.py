@@ -4,11 +4,43 @@ import json
 import math
 import os
 from pathlib import Path
+import shutil
 import tempfile
 
 
 def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def archive_existing_run_state(data_dir: str) -> str | None:
+    """Safely archive state from a previous paper run before starting a clean one.
+
+    Copies all related run-state files before deleting any originals, so a copy
+    failure leaves the active files intact. Historical archives are never removed.
+    """
+    directory = Path(data_dir)
+    filenames = (
+        "paper_state.json",
+        "adaptive_brain.json",
+        "runtime_status.json",
+        "market_snapshots.jsonl",
+    )
+    existing = [directory / name for name in filenames if (directory / name).is_file()]
+    if not existing:
+        return None
+
+    archives = directory / "archives"
+    archives.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    archive_dir = archives / f"paper-run-{stamp}"
+    archive_dir.mkdir(parents=False, exist_ok=False)
+
+    # Complete every backup before removing any source file.
+    for source in existing:
+        shutil.copy2(source, archive_dir / source.name)
+    for source in existing:
+        source.unlink()
+    return str(archive_dir)
 
 
 def _finite_number(value) -> bool:
@@ -21,7 +53,7 @@ def _finite_number(value) -> bool:
 
 
 class PaperTrader:
-    def __init__(self, data_dir: str, starting_balance: float = 1000.0,
+    def __init__(self, data_dir: str, starting_balance: float = 100.0,
                  entry_fee_pct: float = 0.5, exit_fee_pct: float = 0.5,
                  slippage_pct: float = 1.0):
         for name, value in (("starting_balance", starting_balance),

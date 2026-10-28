@@ -1,5 +1,5 @@
 """Configuration with safe defaults and environment overrides."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import math
 import os
 
@@ -92,7 +92,7 @@ class Settings:
         if settings.max_open_positions == 0:
             # Zero means no fixed count cap: cash and per-position sizing determine capacity.
             # The dashboard can still show the balance-based capacity estimate.
-            settings = __import__("dataclasses").replace(
+            settings = replace(
                 settings, max_open_positions=max(1, int(settings.starting_balance // settings.position_size_usd))
             )
         return settings

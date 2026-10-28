@@ -77,7 +77,7 @@ def render_dashboard(data_dir):
                     entry * (1 + take_profit_pct / 100), take_profit_pct,
                     value, pnl_class, pnl,
                     "positive" if entry > 0 and price >= entry else "negative",
-                    (price / entry - 1) * 100 if entry > 0 else 0.0
+                    (pnl / float(p.get("cost_basis", 0) or 0) * 100) if float(p.get("cost_basis", 0) or 0) > 0 else 0.0
                 )
             )
     trade_rows = []

@@ -44,7 +44,7 @@ The brain records observations immediately but waits for at least 40 **feature-m
 
 ## Fresh $100 paper session
 
-The default starting balance is **$100**, with a **$10 position size**, a balance-derived cap of **10 open positions**, and a **$5 daily realized-loss entry lockout**. Set `TRADER_MAX_OPEN_POSITIONS=0` to derive the cap from starting balance divided by position size; a positive value sets a manual cap. Actual entries remain limited by available virtual cash and estimated costs. Existing `.env` values and PowerShell environment variables override these defaults. Check `.env` before starting if you have run an older version.
+The default starting balance is **$100**, with a **$10 position size**, no fixed open-position count cap, and a **$5 daily realized-loss entry lockout**. Set `TRADER_MAX_OPEN_POSITIONS=0` (default) to let available virtual cash and position size determine capacity; a positive value sets a manual cap. Actual entries remain limited by available virtual cash and estimated costs. Existing `.env` values and PowerShell environment variables override these defaults. Check `.env` before starting if you have run an older version.
 
 To preserve the previous run while starting clean, stop any running bot with Ctrl+C, then run this once:
 ```powershell

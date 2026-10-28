@@ -15,6 +15,7 @@ from ai_crypto_trader.backtest import run_backtest
 from ai_crypto_trader.config import Settings
 from ai_crypto_trader.dashboard import start_dashboard
 from ai_crypto_trader.engine import TradingEngine, write_runtime_status
+from ai_crypto_trader.envfile import load_local_env
 from ai_crypto_trader.evaluation import run_parameter_robustness, run_walk_forward
 from ai_crypto_trader.paper_trader import PaperTrader
 
@@ -33,6 +34,7 @@ def main() -> int:
     server = None
     settings = None
     try:
+        load_local_env(ROOT / ".env")
         settings = Settings.from_env()
         if args.backtest:
             report = run_backtest(args.backtest, settings)

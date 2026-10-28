@@ -2,7 +2,7 @@
 
 Last updated: 2026-10-28
 Project: demonfuel14-prog/Ai-crypto-trader
-Status: Phase 1 foundation implemented; Phase 2 request resilience and configurable pair-age screening implemented; paper-ledger integrity checks added. GitHub Actions run 40628868784 passes 26 tests on Python 3.11 and 3.12. Windows smoke test still required.
+Status: Phase 1 foundation implemented; Phase 2 request resilience and optional pair-age screening implemented; paper-ledger integrity checks added; basic chronological JSONL backtesting implemented. GitHub Actions run 40629085285 passed 30 tests on Python 3.11 and 3.12. Windows smoke test still required.
 
 ## Mission
 Build a clean, modular Solana token research and autonomous paper-trading agent inspired by the autonomous operating loop in the user's video. It should discover markets, validate data, score opportunities, apply risk controls, simulate entries/exits, persist state, and produce auditable logs. It runs on the user's Windows PC while it is on; always-on hosting is not a requirement.
@@ -27,7 +27,8 @@ Build a clean, modular Solana token research and autonomous paper-trading agent 
 - [ ] Verify live market-data endpoint behavior and rate limits from the user's network.
 - [x] Add bounded request pacing, successful-response TTL cache, and retry/backoff for transient transport, rate-limit, and server errors; latest CI run 40628568146 passes 16 tests on Python 3.11 and 3.12.
 - [ ] Add explicit stale-data visibility, pair-age validation, and richer malformed-field diagnostics.
-- [ ] Add historical/replay testing and richer reporting.
+- [x] Add first deterministic historical replay runner and report metrics from timestamped JSONL snapshots.
+- [ ] Add walk-forward validation, parameter robustness, and richer reporting.
 - [ ] Add optional dashboard only after core engine is stable.
 - [ ] Consider real execution only after explicit approval, threat modeling, and independent security review.
 
@@ -70,10 +71,12 @@ Build a clean, modular Solana token research and autonomous paper-trading agent 
 - [ ] Expand ledger reconciliation and test recovery from interrupted writes.
 - Acceptance: accounting tests cover complete exits, restart, stop-loss, take-profit, daily loss limits, and invalid/non-finite values; partial exits remain future work.
 
-### Phase 4 — Strategy evaluation
-- Add replay/backtesting with timestamped data and no look-ahead.
-- Report net realized PnL, win rate, profit factor, drawdown, fees, trade count, and hold time.
-- Use chronological train/validation splits and walk-forward testing; avoid optimizing to one dataset.
+### Phase 4 — Strategy evaluation — IN PROGRESS
+- [x] Add a JSONL historical replay runner; it requires timezone-aware, strictly increasing timestamps and does not use future snapshots to make earlier decisions.
+- [x] Report closed trade count, win rate, realized PnL, profit factor, estimated fees, max drawdown, average hold time, ending equity estimate, and closed trade details.
+- [x] Add an example dataset and offline tests for replay metrics, invalid prices, timezone handling, and chronology violations.
+- [ ] Add chronological train/validation splits and walk-forward testing; avoid optimizing to one dataset.
+- [ ] Add parameter robustness and richer diagnostics for open positions/data gaps.
 - Acceptance: repeatable test reports and explicit limitations; no claim of profitability from a tiny sample.
 
 ### Phase 5 — Operational readiness on Windows
@@ -111,10 +114,10 @@ Build a clean, modular Solana token research and autonomous paper-trading agent 
 
 ## Handoff template (update at each milestone)
 - Date:
-- Current phase: Phase 2 market-data quality in progress; Phase 3 ledger hardening started.
+- Current phase: Phase 2 market-data quality, Phase 3 simulation hardening, and Phase 4 replay evaluation are in progress.
 - Files changed: `market_data.py`, `config.py`, `engine.py`, `strategy.py`, `paper_trader.py`, `tests/test_market_data.py`, `tests/test_strategy_risk.py`, `tests/test_paper_trader.py`, `tests/test_config.py`, `.env.example`, `README.md`, `docs/OPERATIONS.md`.
-- Tests run and exact results: GitHub Actions run 40628868784 passed on Python 3.11 and 3.12, 26 tests per version. Coverage includes transient retry, cache reuse, non-retryable HTTP 400, pair-age filtering, future timestamps, invalid ledger state, accounting mismatch, and non-finite order/config values. Earlier intermediate commits had a syntax error in engine wiring; it was fixed and CI is green.
+- Tests run and exact results: GitHub Actions run 40629085285 passed on Python 3.11 and 3.12, 30 tests per version. The CLI integration commit also passed in run 40629097905. Coverage includes transient retry, cache reuse, non-retryable HTTP 400, pair-age filtering, future timestamps, invalid ledger state, accounting mismatch, and non-finite order/config values. Earlier intermediate commits had a syntax error in engine wiring; it was fixed and CI is green.
 - Manual checks still needed: one-cycle Windows smoke test; real endpoint behavior from user's network.
 - Known bugs/risks: source freshness is not yet surfaced to the engine; minimum pair age is disabled by default; heuristic strategy remains unproven; partial exits are not implemented.
-- Next 3 actions: add clearer source-data freshness and malformed-field diagnostics; finish ledger reconciliation/partial-exit design tests; start deterministic replay/backtest module.
+- Next 3 actions: improve replay robustness and add walk-forward validation; add explicit source-data freshness diagnostics and malformed-field tests; continue ledger reconciliation and interrupted-write recovery tests.
 - Last commit: updated automatically in the latest milestone notes.

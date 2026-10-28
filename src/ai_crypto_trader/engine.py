@@ -8,6 +8,7 @@ import tempfile
 
 from .market_data import DexScreenerClient, MarketDataError
 from .risk import RiskManager
+from .security import RugCheckClient
 from .strategy import analyze_market
 
 log = logging.getLogger(__name__)
@@ -50,6 +51,7 @@ class TradingEngine:
             min_request_interval_seconds=settings.http_min_request_interval_seconds,
             cache_ttl_seconds=settings.market_cache_ttl_seconds,
         )
+        self.security = RugCheckClient() if isinstance(self.client, DexScreenerClient) else None
         self.risk = RiskManager(settings.position_size_usd, settings.max_open_positions,
             settings.daily_loss_limit_usd, settings.stop_loss_pct,
             settings.take_profit_pct, settings.min_liquidity_usd)
@@ -90,6 +92,9 @@ class TradingEngine:
                 exited_this_cycle.add(address)
                 log.info("PAPER SELL %s: %s", position.get("symbol", address), reason)
         entries = 0
+        security_checks = 0
+        security_rejected = 0
+        security_unavailable = 0
         ranked = []
         for market in markets:
             if market.address in exited_this_cycle:
@@ -106,13 +111,37 @@ class TradingEngine:
                 break
             decision = self.risk.can_enter(market, self.trader.positions, self.trader.cash,
                                            self.trader.daily_realized_pnl())
-            if decision.allowed and self.trader.buy(market, min(self.settings.position_size_usd, self.trader.cash)):
+            if not decision.allowed:
+                continue
+            if self.security is not None:
+                # Cap expensive external checks per scan; cached reports are reused.
+                if security_checks >= 5:
+                    log.info("Security-check scan cap reached; remaining candidates deferred")
+                    break
+                security_checks += 1
+                report = self.security.check_token(market.address)
+                if report is None:
+                    security_unavailable += 1
+                    log.warning("PAPER SKIP %s: RugCheck report unavailable; fail-closed entry gate", market.symbol)
+                    continue
+                if not report.allowed:
+                    security_rejected += 1
+                    log.info("PAPER SKIP %s: RugCheck risk score=%s LP locked=%s risks=%s",
+                             market.symbol, report.score_normalised, report.lp_locked_pct,
+                             [risk.get("name") for risk in report.risks])
+                    continue
+                log.info("RugCheck passed %s normalized_risk=%s lp_locked_pct=%s",
+                         market.symbol, report.score_normalised, report.lp_locked_pct)
+            if self.trader.buy(market, min(self.settings.position_size_usd, self.trader.cash)):
                 entries += 1
                 log.info("PAPER BUY %s score=%.1f reasons=%s", market.symbol, score, "; ".join(reasons))
         portfolio = self.trader.summary()
         result = {"markets": len(markets), "entries": entries, "exits": exits,
                   "error": None, "portfolio": portfolio,
-                  "unquoted_positions": unquoted_positions}
+                  "unquoted_positions": unquoted_positions,
+                  "security_checks": security_checks,
+                  "security_rejected": security_rejected,
+                  "security_unavailable": security_unavailable}
         status_path = Path(self.settings.data_dir) / "runtime_status.json"
         previous_status = {}
         try:
@@ -132,6 +161,8 @@ class TradingEngine:
             data_freshness=("Locally observed at " + observed_at +
                 "; provider quote timestamps unavailable, so upstream age cannot be verified"),
             unquoted_positions=unquoted_positions, equity_history=equity_history,
-            portfolio=portfolio,
+            portfolio=portfolio, security_checks=security_checks,
+            security_rejected=security_rejected,
+            security_unavailable=security_unavailable,
             diagnostics=getattr(self.client, "last_diagnostics", {}))
         return result

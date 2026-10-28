@@ -177,6 +177,7 @@ class DexScreenerClient:
 
         addresses: list[str] = []
         source_counts: dict[str, int] = {}
+        successful_sources = 0
         sources = (
             ("profiles", PROFILE_URL),
             ("boosts_latest", BOOSTS_URL),
@@ -186,6 +187,7 @@ class DexScreenerClient:
         for name, url in sources:
             try:
                 items = self._address_items(self._get_json(url), name)
+                successful_sources += 1
                 source_counts[name] = len(items)
                 addresses.extend(items)
             except MarketDataError as exc:
@@ -207,6 +209,7 @@ class DexScreenerClient:
                 if not isinstance(pairs, list):
                     source_counts["search_" + query] = 0
                     continue
+                successful_sources += 1
                 found = []
                 for pair in pairs:
                     if not isinstance(pair, dict) or pair.get("chainId") != "solana":
@@ -221,7 +224,7 @@ class DexScreenerClient:
                 source_counts["search_" + query] = 0
                 log.warning("Discovery search %s unavailable: %s", query, exc)
 
-        if not any(source_counts.values()):
+        if successful_sources == 0:
             raise MarketDataError("All Solana discovery sources are unavailable")
         excluded_mints = {
             "So11111111111111111111111111111111111111112",  # wrapped SOL

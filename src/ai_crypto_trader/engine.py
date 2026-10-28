@@ -206,6 +206,11 @@ class TradingEngine:
             security_checks=security_checks,
             security_rejected=security_rejected,
             security_unavailable=security_unavailable,
+            stop_loss_pct=self.settings.stop_loss_pct,
+            take_profit_pct=self.settings.take_profit_pct,
+            daily_loss_limit_usd=self.settings.daily_loss_limit_usd,
+            max_open_positions=self.settings.max_open_positions,
+            position_size_usd=self.settings.position_size_usd,
             adaptive_brain=brain_report,
             adaptive_brain_file="adaptive_brain.json",
             diagnostics=getattr(self.client, "last_diagnostics", {}))

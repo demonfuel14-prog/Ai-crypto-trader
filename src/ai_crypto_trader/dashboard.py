@@ -1,6 +1,7 @@
 """Polished, read-only localhost dashboard for the Solana paper-trading agent."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from html import escape
+import math
 import json
 import logging
 from pathlib import Path
@@ -22,6 +23,8 @@ def render_dashboard(data_dir):
     runtime = _read(directory / "runtime_status.json")
     state = _read(directory / "paper_state.json")
     cash = float(state.get("cash", 0) or 0)
+    stop_loss_pct = float(runtime.get("stop_loss_pct", 10.0) or 10.0)
+    take_profit_pct = float(runtime.get("take_profit_pct", 20.0) or 20.0)
     positions = state.get("positions", {})
     trades = state.get("trades", [])
     closed_trades = [t for t in trades if isinstance(t, dict) and t.get("side") == "sell"] if isinstance(trades, list) else []
@@ -59,10 +62,16 @@ def render_dashboard(data_dir):
             pnl_class = "positive" if pnl >= 0 else "negative"
             rows.append(
                 "<tr><td><span class='coin'>{}</span><span class='sub mono'>{}</span></td>"
-                "<td class='mono'>${:,.8f}</td><td>${:,.2f}</td>"
-                "<td class='{}'>{:+,.2f}</td></tr>".format(
-                    escape(str(p.get("symbol", address))), escape(str(address)),
-                    entry, value, pnl_class, pnl
+                "<td class='mono'>${:,.8f}</td><td class='mono'>${:,.8f}</td>"
+                "<td class='negative mono'>${:,.8f}<span class='sub'>−{:.1f}%</span></td>"
+                "<td class='positive mono'>${:,.8f}<span class='sub'>+{:.1f}%</span></td>"
+                "<td>${:,.2f}</td><td class='{}'>{:+,.2f}</td><td class='{}'>{:+.2f}%</td></tr>".format(
+                    escape(str(p.get("symbol", address))), escape(str(address)), entry, price,
+                    entry * (1 - stop_loss_pct / 100), stop_loss_pct,
+                    entry * (1 + take_profit_pct / 100), take_profit_pct,
+                    value, pnl_class, pnl,
+                    "positive" if entry > 0 and price >= entry else "negative",
+                    (price / entry - 1) * 100 if entry > 0 else 0.0
                 )
             )
     trade_rows = []
@@ -121,12 +130,29 @@ def render_dashboard(data_dir):
             float(item.get("win_rate_pct", 0)), float(item.get("avg_return_pct", 0)))
         for item in brain.get("insights", [])[:3] if isinstance(item, dict)
     ) or "Collecting trade outcomes; insights appear after at least five matching trades.")
+    starting_balance = float(state.get("starting_balance", 1000) or 1000)
     equity = cash + market_value
-    equity_change = equity - float(state.get("starting_balance", 1000) or 1000)
+    equity_change = equity - starting_balance
     equity_class = "positive" if equity_change >= 0 else "negative"
+    chart_equities = equity_points[-100:] or [starting_balance]
+    if not math.isclose(chart_equities[-1], equity, rel_tol=1e-8, abs_tol=1e-6):
+        chart_equities.append(equity)
+    chart_pnls = [point - starting_balance for point in chart_equities]
+    chart_min, chart_max = min(chart_pnls + [0.0]), max(chart_pnls + [0.0])
+    chart_span = max(chart_max - chart_min, 1.0)
+    chart_coords = [(40 + i * 920 / max(len(chart_pnls) - 1, 1), 18 + (chart_max - value) / chart_span * 190) for i, value in enumerate(chart_pnls)]
+    pnl_path = " ".join(("M" if i == 0 else "L") + "{:.2f},{:.2f}".format(x, y) for i, (x, y) in enumerate(chart_coords))
+    zero_y = 18 + chart_max / chart_span * 190
+    pnl_fill = pnl_path + " L{:.2f},218 L40,218 Z".format(chart_coords[-1][0])
+    pnl_chart = ('<svg viewBox="0 0 1000 250" role="img" aria-label="Total portfolio P and L history" preserveAspectRatio="none">'
+        '<defs><linearGradient id="pnlArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#53dfaa" stop-opacity=".28"/><stop offset="100%" stop-color="#53dfaa" stop-opacity="0"/></linearGradient></defs>'
+        '<line x1="40" y1="{:.2f}" x2="960" y2="{:.2f}" stroke="#52637b" stroke-dasharray="5 7"/>'
+        '<path d="{}" fill="url(#pnlArea)" stroke="none"/><path d="{}" fill="none" stroke="{}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>'
+        '<text x="40" y="242" fill="#8393ad" font-size="14">Earlier</text><text x="960" y="242" fill="#8393ad" font-size="14" text-anchor="end">Latest</text></svg>'
+        ).format(zero_y, zero_y, pnl_fill, pnl_path, "#53dfaa" if equity_change >= 0 else "#ff7f96")
     body = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="refresh" content="5">
+
 <meta name="theme-color" content="#080d18">
 <title>Orbit | Solana Paper Trader</title>
 <style>
@@ -148,7 +174,7 @@ h1{font-size:clamp(25px,3vw,34px);line-height:1.2;letter-spacing:-.045em;margin:
 .mode{border:1px solid #28615e;background:#102a2b;color:#8bf0d7;padding:9px 12px;border-radius:9px;font-size:11px;letter-spacing:.08em;font-weight:800}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}.card{background:linear-gradient(145deg,rgba(19,31,49,.97),rgba(13,22,36,.97));border:1px solid var(--line);border-radius:13px;padding:18px;min-width:0;box-shadow:0 8px 24px #00000012}
 .metrichead{display:flex;align-items:center;justify-content:space-between;color:#a0afc5;font-size:12px;gap:8px}.metricicon{width:29px;height:29px;border-radius:9px;background:#1a2b42;color:var(--blue);display:grid;place-items:center;font-size:15px}
-.value{font-size:clamp(22px,2.2vw,29px);font-weight:750;letter-spacing:-.04em;margin:14px 0 5px;white-space:nowrap}.hint{font-size:11px;color:var(--muted)}.positive{color:var(--green)!important}.negative{color:var(--red)!important}
+.value{font-size:clamp(22px,2.2vw,29px);font-weight:750;letter-spacing:-.04em;margin:14px 0 5px;white-space:nowrap;transition:color .35s ease,opacity .35s ease,transform .35s ease}.pnl-card{margin-bottom:4px}.pnl-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.pnl-legend{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:8px}.pnl-legend span{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green)}#pnl-chart{height:220px;max-width:100%;transition:opacity .2s ease}#pnl-chart svg{width:100%;height:100%;overflow:visible}.hint{font-size:11px;color:var(--muted)}.positive{color:var(--green)!important}.negative{color:var(--red)!important}
 .sectionhead{display:flex;justify-content:space-between;align-items:end;gap:12px;margin:28px 0 13px}.sectionhead h2{font-size:16px;letter-spacing:-.02em;margin:0 0 3px}.sectionhead p{font-size:12px;color:var(--muted);margin:0}.count{font-size:11px;border:1px solid var(--line);padding:5px 9px;border-radius:7px;color:#b3c4dc}
 .panel{border:1px solid var(--line);border-radius:13px;overflow:hidden;background:#0f1827} .tablewrap{overflow-x:auto}
 table{border-collapse:collapse;width:100%;min-width:620px}th{text-align:left;color:#7f91ac;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;background:#111d2d;padding:13px 16px;white-space:nowrap}
@@ -174,47 +200,55 @@ footer{display:flex;justify-content:space-between;gap:12px;margin-top:26px;paddi
 <header class="topbar"><div><div class="eyebrow">Trading intelligence / Local instance</div><h1>Paper trading overview</h1><p class="subtitle">A live view of your simulated Solana strategy.</p></div>
 <div class="topright"><div class="status STATUSCLASS"><span class="pulse"></span><span>STATUS</span></div><div class="mode">PAPER MODE · SIMULATION</div></div></header>
 <div class="grid">
-<div class="card"><div class="metrichead">Portfolio equity <span class="metricicon">◈</span></div><div class="value">EQUITYVAL</div><div class="hint EQUITYCLASS">EQUITYCHANGE vs starting balance</div></div>
-<div class="card"><div class="metrichead">Available cash <span class="metricicon">▤</span></div><div class="value">CASHVAL</div><div class="hint">Virtual buying power</div></div>
-<div class="card"><div class="metrichead">Realized P&amp;L <span class="metricicon">↗</span></div><div class="value REALIZEDCLASS">REALIZEDVAL</div><div class="hint">Closed paper positions</div></div>
-<div class="card"><div class="metrichead">Unrealized P&amp;L <span class="metricicon">⌁</span></div><div class="value UNREALIZEDCLASS">UNREALIZEDVAL</div><div class="hint">Estimate on open positions</div></div>
+<div class="card"><div class="metrichead">Portfolio equity <span class="metricicon">◈</span></div><div class="value" data-live="equity-val">EQUITYVAL</div><div class="hint EQUITYCLASS" data-live="equity-change">EQUITYCHANGE vs starting balance</div></div>
+<div class="card"><div class="metrichead">Available cash <span class="metricicon">▤</span></div><div class="value" data-live="cash-val">CASHVAL</div><div class="hint">Virtual buying power</div></div>
+<div class="card"><div class="metrichead">Realized P&amp;L <span class="metricicon">↗</span></div><div class="value REALIZEDCLASS" data-live="realized-val">REALIZEDVAL</div><div class="hint">Closed paper positions</div></div>
+<div class="card"><div class="metrichead">Unrealized P&amp;L <span class="metricicon">⌁</span></div><div class="value UNREALIZEDCLASS" data-live="unrealized-val">UNREALIZEDVAL</div><div class="hint">Estimate on open positions</div></div>
 </div>
 <div class="grid analytics">
-<div class="card"><div class="metrichead">Closed trades</div><div class="value">CLOSEDCOUNT</div><div class="hint">Completed paper positions</div></div>
-<div class="card"><div class="metrichead">Win rate</div><div class="value">WINRATE</div><div class="hint">Winners / all closed trades</div></div>
-<div class="card"><div class="metrichead">Profit factor</div><div class="value">PROFITFACTOR</div><div class="hint">Gross wins / gross losses</div></div>
-<div class="card"><div class="metrichead">Fees paid est.</div><div class="value">FEESTOTAL</div><div class="hint">Entry and exit estimates</div></div>
-<div class="card"><div class="metrichead">Max drawdown</div><div class="value">DRAWDOWN</div><div class="hint">From recorded equity snapshots</div></div>
+<div class="card"><div class="metrichead">Closed trades</div><div class="value" data-live="closed-count">CLOSEDCOUNT</div><div class="hint">Completed paper positions</div></div>
+<div class="card"><div class="metrichead">Win rate</div><div class="value" data-live="win-rate">WINRATE</div><div class="hint">Winners / all closed trades</div></div>
+<div class="card"><div class="metrichead">Profit factor</div><div class="value" data-live="profit-factor">PROFITFACTOR</div><div class="hint">Gross wins / gross losses</div></div>
+<div class="card"><div class="metrichead">Fees paid est.</div><div class="value" data-live="fees-total">FEESTOTAL</div><div class="hint">Entry and exit estimates</div></div>
+<div class="card"><div class="metrichead">Max drawdown</div><div class="value" data-live="drawdown">DRAWDOWN</div><div class="hint">From recorded equity snapshots</div></div>
 </div>
+<div class="sectionhead" id="performance"><div><h2>Total P&amp;L</h2><p>Portfolio equity minus starting balance, including marked open positions.</p></div><span class="count">LAST 100 SCANS</span></div>
+<div class="card pnl-card"><div class="pnl-head"><div><div class="metrichead">Total portfolio P&amp;L</div><div class="value EQUITYCLASS" data-live="pnl-total">EQUITYCHANGE</div></div><div class="pnl-legend"><span></span>Simulated equity change</div></div><div id="pnl-chart" data-live="pnl-chart">PNLCHART</div><div class="hint">Historical points are recorded scan snapshots. The latest point includes current marked open positions; missing quotes can make this estimate stale.</div></div>
 <div class="sectionhead" id="positions"><div><h2>Open paper positions</h2><p>Current simulated holdings and estimated value.</p></div><span class="count">COUNT OPEN</span></div>
-<div class="panel tablewrap"><table><thead><tr><th>Asset / mint</th><th>Entry price</th><th>Market value</th><th>Unrealized P&amp;L</th></tr></thead><tbody>ROWS</tbody></table></div>
+<div class="panel tablewrap"><table><thead><tr><th>Asset / mint</th><th>Entry price</th><th>Mark price</th><th>Stop loss</th><th>Take profit</th><th>Market value</th><th>Unrealized P&amp;L</th><th>Return</th></tr></thead><tbody data-live="position-rows">ROWS</tbody></table></div>
 <div class="sectionhead" id="activity"><div><h2>Recent paper activity</h2><p>Latest paper orders recorded by the strategy.</p></div><span class="count">LAST 12 EVENTS</span></div>
-<div class="panel tablewrap"><table><thead><tr><th>Timestamp</th><th>Side</th><th>Asset</th><th>Reason</th><th>Realized P&amp;L</th><th>Fee est.</th></tr></thead><tbody>RECENT_ACTIVITY</tbody></table></div>
+<div class="panel tablewrap"><table><thead><tr><th>Timestamp</th><th>Side</th><th>Asset</th><th>Reason</th><th>Realized P&amp;L</th><th>Fee est.</th></tr></thead><tbody data-live="trade-rows">RECENT_ACTIVITY</tbody></table></div>
 <div class="sectionhead" id="brain"><div><h2>Adaptive strategy brain</h2><p>Persistent trade memory and cautious score-threshold learning.</p></div><span class="count">PAPER LEARNING</span></div>
 <div class="healthgrid">
-<div class="healthitem"><span>Closed trades learned</span><b>BRAINCLOSED</b></div>
-<div class="healthitem"><span>Active entry score threshold</span><b>BRAINSCORE</b></div>
-<div class="healthitem" style="grid-column:span 2"><span>Learning / tuning status</span><b>BRAINTUNING</b></div>
-<div class="healthitem" style="grid-column:span 4"><span>Observed market-pattern outcomes (descriptive, not causal proof)</span><b>BRAININSIGHTS</b></div>
+<div class="healthitem"><span>Closed trades learned</span><b data-live="brain-closed">BRAINCLOSED</b></div>
+<div class="healthitem"><span>Active entry score threshold</span><b data-live="brain-score">BRAINSCORE</b></div>
+<div class="healthitem" style="grid-column:span 2"><span>Learning / tuning status</span><b data-live="brain-tuning">BRAINTUNING</b></div>
+<div class="healthitem" style="grid-column:span 4"><span>Observed market-pattern outcomes (descriptive, not causal proof)</span><b data-live="brain-insights">BRAININSIGHTS</b></div>
 </div>
 <div class="sectionhead" id="health"><div><h2>Runtime health</h2><p>Agent state and latest scan telemetry.</p></div><span class="count">REFRESHES EVERY 5 SEC</span></div>
 <div class="healthgrid">
-<div class="healthitem"><span>Last status update</span><b>UPDATED</b></div>
-<div class="healthitem"><span>Latest scan</span><b>SCAN</b></div>
-<div class="healthitem"><span>Markets received</span><b>MARKETS</b></div>
-<div class="healthitem"><span>Data freshness</span><b>FRESHNESS</b></div>
-<div class="healthitem"><span>Entries this cycle</span><b>ENTRIES</b></div>
-<div class="healthitem"><span>Exits this cycle</span><b>EXITS</b></div>
-<div class="healthitem"><span>Market snapshots saved</span><b>SNAPSHOTS</b></div>
-<div class="healthitem"><span>RugCheck reports checked</span><b>SECURITYCHECKS</b></div>
-<div class="healthitem"><span>RugCheck risk rejects</span><b>SECURITYREJECTED</b></div>
-<div class="healthitem"><span>RugCheck unavailable</span><b>SECURITYUNAVAILABLE</b></div>
-<div class="healthitem" style="grid-column:span 2"><span>Validation diagnostics</span><b>DIAGNOSTICS</b></div>
+<div class="healthitem"><span>Last status update</span><b data-live="updated">UPDATED</b></div>
+<div class="healthitem"><span>Latest scan</span><b data-live="scan">SCAN</b></div>
+<div class="healthitem"><span>Markets received</span><b data-live="markets">MARKETS</b></div>
+<div class="healthitem"><span>Data freshness</span><b data-live="freshness">FRESHNESS</b></div>
+<div class="healthitem"><span>Stop loss / position</span><b data-live="risk-stop">RISKSTOP</b></div>
+<div class="healthitem"><span>Take profit / position</span><b data-live="risk-take">RISKTAKE</b></div>
+<div class="healthitem"><span>Position size / max positions</span><b data-live="risk-size">RISKSIZE</b></div>
+<div class="healthitem"><span>Daily loss limit</span><b data-live="risk-daily">RISKDAILY</b></div>
+<div class="healthitem"><span>Entries this cycle</span><b data-live="entries">ENTRIES</b></div>
+<div class="healthitem"><span>Exits this cycle</span><b data-live="exits">EXITS</b></div>
+<div class="healthitem"><span>Market snapshots saved</span><b data-live="snapshots">SNAPSHOTS</b></div>
+<div class="healthitem"><span>RugCheck reports checked</span><b data-live="security-checks">SECURITYCHECKS</b></div>
+<div class="healthitem"><span>RugCheck risk rejects</span><b data-live="security-rejected">SECURITYREJECTED</b></div>
+<div class="healthitem"><span>RugCheck unavailable</span><b data-live="security-unavailable">SECURITYUNAVAILABLE</b></div>
+<div class="healthitem" style="grid-column:span 2"><span>Validation diagnostics</span><b data-live="diagnostics">DIAGNOSTICS</b></div>
 </div>
-UNQUOTEDNOTICE
-ERROR
+<div data-live="unquoted-notice">UNQUOTEDNOTICE</div>
+<div data-live="error-notice">ERROR</div>
 <footer><span>ORBIT · Solana paper-trading research terminal</span><span>Quotes are provider snapshots, not guaranteed real-time data. No live trading.</span></footer>
-</main></div></body></html>"""
+</main></div><script>
+(()=>{let busy=false;async function refreshLiveData(){if(busy||document.hidden)return;busy=true;try{const r=await fetch("/",{cache:"no-store"});if(!r.ok)throw Error();const p=new DOMParser().parseFromString(await r.text(),"text/html");document.querySelectorAll("[data-live]").forEach(t=>{const k=t.getAttribute("data-live"),s=p.querySelector('[data-live="'+k+'"]');if(!s)return;if(k==="pnl-chart"){t.style.opacity=".3";setTimeout(()=>{t.innerHTML=s.innerHTML;t.style.opacity="1"},120)}else{if(t.innerHTML!==s.innerHTML)t.innerHTML=s.innerHTML;if(s.className)t.className=s.className}});const a=document.querySelector(".status"),b=p.querySelector(".status");if(a&&b){a.className=b.className;a.innerHTML=b.innerHTML};const e=document.querySelector('[data-live="error-notice"]'),f=p.querySelector('[data-live="error-notice"]');if(e&&f)e.innerHTML=f.innerHTML;const u=document.querySelector('[data-live="unquoted-notice"]'),v=p.querySelector('[data-live="unquoted-notice"]');if(u&&v)u.innerHTML=v.innerHTML}catch(_){}finally{busy=false}}setInterval(refreshLiveData,5000)})();
+</script></body></html>"""
     replacements = {
         "STATUSCLASS": status_class,
         "STATUS": status,
@@ -232,6 +266,11 @@ ERROR
         "PROFITFACTOR": ("∞" if profit_factor == float("inf") else format(profit_factor, ".2f")),
         "FEESTOTAL": "USD " + format(fees_total, ",.2f"),
         "DRAWDOWN": format(max_drawdown, ".2f") + "%",
+        "PNLCHART": pnl_chart,
+        "RISKSTOP": format(stop_loss_pct, ".1f") + "%",
+        "RISKTAKE": format(take_profit_pct, ".1f") + "%",
+        "RISKSIZE": "USD " + format(float(runtime.get("position_size_usd", 25.0) or 25.0), ".2f") + " / " + str(runtime.get("max_open_positions", 3)),
+        "RISKDAILY": "USD " + format(float(runtime.get("daily_loss_limit_usd", 50.0) or 50.0), ".2f"),
         "BRAINCLOSED": brain_closed,
         "BRAINSCORE": brain_score,
         "BRAINTUNING": brain_tuning,
@@ -245,7 +284,7 @@ ERROR
         "SECURITYUNAVAILABLE": escape(str(runtime.get("security_unavailable", 0))),
         "FRESHNESS": freshness, "DIAGNOSTICS": diagnostics,
         "ERROR": error_html,
-        "ROWS": "".join(rows) or '<tr><td colspan="4" class="sub" style="padding:22px">No open positions yet.</td></tr>',
+        "ROWS": "".join(rows) or '<tr><td colspan="8" class="sub" style="padding:22px">No open positions yet.</td></tr>',
         "RECENT_ACTIVITY": "".join(trade_rows) or '<tr><td colspan="6" class="sub" style="padding:22px">No paper activity recorded yet.</td></tr>',
     }
     for key, value in replacements.items():

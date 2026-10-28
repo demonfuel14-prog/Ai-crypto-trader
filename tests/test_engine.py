@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from ai_crypto_trader.config import Settings

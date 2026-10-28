@@ -35,6 +35,20 @@ class EngineTests(unittest.TestCase):
             self.assertEqual(result["entries"], 0)
             self.assertEqual(len(trader.positions), 0)
 
+
+    def test_successful_scan_persists_replayable_market_snapshot(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            settings = Settings(data_dir=tmp)
+            trader = PaperTrader(tmp, 1000)
+            engine = TradingEngine(settings, trader, FakeClient([market()]))
+            result = engine.cycle()
+            self.assertIsNone(result["error"])
+            snapshot_path = __import__("pathlib").Path(tmp, "market_snapshots.jsonl")
+            records = [json.loads(line) for line in snapshot_path.read_text(encoding="utf-8").splitlines()]
+            self.assertEqual(len(records), 1)
+            self.assertEqual(records[0]["markets"][0]["address"], "mintA")
+            self.assertIn("price_change_5m_pct", records[0]["markets"][0])
+
     def test_market_data_failure_preserves_state(self):
         with tempfile.TemporaryDirectory() as tmp:
             settings = Settings(data_dir=tmp)

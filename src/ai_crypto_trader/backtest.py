@@ -191,8 +191,8 @@ def run_backtest(path: str | Path, settings: Settings | None = None) -> dict:
                 "opened_at_dt": timestamp, "last_price": market.price_usd,
             }
 
-        market_value = sum(p["quantity"] * p["last_price"] for p in positions.values())
-        equity_curve.append(cash + market_value)
+        liquidation_value = sum(max(0.0, p["quantity"] * p["last_price"] * (1 - settings.slippage_pct / 100) * (1 - settings.exit_fee_pct / 100) - settings.network_fee_usd) for p in positions.values())
+        equity_curve.append(cash + liquidation_value)
 
     wins = [t for t in closed_trades if t["realized_pnl"] > 0]
     losses = [t for t in closed_trades if t["realized_pnl"] < 0]
@@ -206,13 +206,16 @@ def run_backtest(path: str | Path, settings: Settings | None = None) -> dict:
             max_drawdown = max(max_drawdown, (peak - equity) / peak * 100)
     realized_pnl = sum(t["realized_pnl"] for t in closed_trades)
     market_value = sum(p["quantity"] * p["last_price"] for p in positions.values())
+    liquidation_value = sum(max(0.0, p["quantity"] * p["last_price"] * (1 - settings.slippage_pct / 100) * (1 - settings.exit_fee_pct / 100) - settings.network_fee_usd) for p in positions.values())
     return {
         "mode": "historical_replay_simulation",
         "snapshots": len(snapshots),
         "starting_balance": settings.starting_balance,
         "cash": cash,
         "open_positions": len(positions),
-        "ending_equity_estimate": cash + market_value,
+        "ending_equity_estimate": cash + liquidation_value,
+        "open_positions_market_value": market_value,
+        "open_positions_liquidation_value_estimate": liquidation_value,
         "closed_trade_count": len(closed_trades),
         "wins": len(wins),
         "losses": len(losses),

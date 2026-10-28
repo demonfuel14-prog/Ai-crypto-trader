@@ -46,6 +46,10 @@ notepad .env
 
 `TRADER_MIN_PAIR_AGE_MINUTES` defaults to `60`. Pairs younger than the threshold or with unverifiable creation age are excluded. Future-dated pair timestamps are always rejected. All settings are documented in `.env.example`.
 
+## Execution-cost assumptions
+
+The simulator estimates a 0.5% entry swap fee, 0.5% exit swap fee, 1% slippage on each side, and a configurable $0.01 network fee per transaction (`TRADER_NETWORK_FEE_USD`). These are assumptions rather than live quotes. Net open-position P&L subtracts estimated exit slippage, exit swap fees, and one network fee per open position. The replay uses the same assumptions. Exact priority fees, failed swaps, MEV, quote latency, and pool-level price impact are not fully simulated.
+
 ## Fresh $100 overnight paper run
 
 The defaults are a $100 starting balance, $10 per position, no fixed open-position count cap, and a $5 daily realized-loss lockout on new entries. `TRADER_MAX_OPEN_POSITIONS=0` (default) means no fixed count cap; available virtual cash and position size determine capacity. A positive value sets a manual cap. Actual entries remain limited by available virtual cash and estimated costs. Existing `.env` values and PowerShell environment variables override defaults; verify the effective values printed by the fresh-run command.

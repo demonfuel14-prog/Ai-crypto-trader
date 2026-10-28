@@ -24,6 +24,18 @@ class Market:
     buys_24h: int
     sells_24h: int
     pair_created_at_ms: int | None = None
+    volume_5m_usd: float = 0.0
+    volume_1h_usd: float = 0.0
+    buys_5m: int = 0
+    sells_5m: int = 0
+    buys_1h: int = 0
+    sells_1h: int = 0
+    price_change_5m_pct: float = 0.0
+    price_change_1h_pct: float = 0.0
+    price_change_6h_pct: float = 0.0
+    price_change_24h_pct: float = 0.0
+    market_cap_usd: float = 0.0
+    fdv_usd: float = 0.0
 
 
 class MarketDataError(RuntimeError):
@@ -34,6 +46,14 @@ def _number(value: Any, default: float = 0.0) -> float:
     try:
         result = float(value)
         return result if math.isfinite(result) and result >= 0 else default
+    except (TypeError, ValueError, OverflowError):
+        return default
+
+
+def _signed_number(value: Any, default: float = 0.0) -> float:
+    try:
+        result = float(value)
+        return result if math.isfinite(result) else default
     except (TypeError, ValueError, OverflowError):
         return default
 
@@ -135,11 +155,14 @@ class DexScreenerClient:
                 addresses.append(address)
         return addresses
 
-    def fetch_markets(self, max_tokens: int = 30) -> list[Market]:
-        if max_tokens < 1:
+    def fetch_markets(self, max_tokens: int = 30, extra_addresses: list[str] | None = None) -> list[Market]:
+        if max_tokens < 1 and not extra_addresses:
             return []
-        discovered = self.discover_addresses()
-        addresses = discovered[:max_tokens]
+        discovered = self.discover_addresses()[:max_tokens] if max_tokens > 0 else []
+        # Always include currently held tokens, even when discovery stops listing them.
+        addresses = list(dict.fromkeys(discovered + [
+            a for a in (extra_addresses or []) if isinstance(a, str) and a.strip()
+        ]))
         diagnostics = {
             "discovered_profiles": len(discovered),
             "token_requests": len(addresses),
@@ -180,6 +203,9 @@ class DexScreenerClient:
                 volume = pair.get("volume") if isinstance(pair.get("volume"), dict) else {}
                 txns = pair.get("txns") if isinstance(pair.get("txns"), dict) else {}
                 h24 = txns.get("h24") if isinstance(txns.get("h24"), dict) else {}
+                h1 = txns.get("h1") if isinstance(txns.get("h1"), dict) else {}
+                m5 = txns.get("m5") if isinstance(txns.get("m5"), dict) else {}
+                change = pair.get("priceChange") if isinstance(pair.get("priceChange"), dict) else {}
                 buys = int(_number(h24.get("buys")))
                 sells = int(_number(h24.get("sells")))
                 pair_address = pair.get("pairAddress")
@@ -197,6 +223,18 @@ class DexScreenerClient:
                     buys_24h=buys,
                     sells_24h=sells,
                     pair_created_at_ms=int(_number(pair.get("pairCreatedAt"))) or None,
+                    volume_5m_usd=_number(volume.get("m5")),
+                    volume_1h_usd=_number(volume.get("h1")),
+                    buys_5m=int(_number(m5.get("buys"))),
+                    sells_5m=int(_number(m5.get("sells"))),
+                    buys_1h=int(_number(h1.get("buys"))),
+                    sells_1h=int(_number(h1.get("sells"))),
+                    price_change_5m_pct=_signed_number(change.get("m5")),
+                    price_change_1h_pct=_signed_number(change.get("h1")),
+                    price_change_6h_pct=_signed_number(change.get("h6")),
+                    price_change_24h_pct=_signed_number(change.get("h24")),
+                    market_cap_usd=_number(pair.get("marketCap")),
+                    fdv_usd=_number(pair.get("fdv")),
                 ))
             if candidates:
                 markets.append(max(candidates, key=lambda m: m.liquidity_usd))

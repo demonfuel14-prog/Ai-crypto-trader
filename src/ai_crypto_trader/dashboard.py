@@ -178,6 +178,7 @@ footer{display:flex;justify-content:space-between;gap:12px;margin-top:26px;paddi
 <div class="healthitem"><span>Data freshness</span><b>FRESHNESS</b></div>
 <div class="healthitem"><span>Entries this cycle</span><b>ENTRIES</b></div>
 <div class="healthitem"><span>Exits this cycle</span><b>EXITS</b></div>
+<div class="healthitem"><span>Market snapshots saved</span><b>SNAPSHOTS</b></div>
 <div class="healthitem"><span>RugCheck reports checked</span><b>SECURITYCHECKS</b></div>
 <div class="healthitem"><span>RugCheck risk rejects</span><b>SECURITYREJECTED</b></div>
 <div class="healthitem"><span>RugCheck unavailable</span><b>SECURITYUNAVAILABLE</b></div>
@@ -207,6 +208,7 @@ ERROR
         "UNQUOTEDNOTICE": unquoted_html,
         "UPDATED": updated, "SCAN": scan, "MARKETS": metrics["markets"],
         "ENTRIES": metrics["entries"], "EXITS": metrics["exits"],
+        "SNAPSHOTS": escape(str(runtime.get("market_snapshot_count", 0))),
         "SECURITYCHECKS": escape(str(runtime.get("security_checks", 0))),
         "SECURITYREJECTED": escape(str(runtime.get("security_rejected", 0))),
         "SECURITYUNAVAILABLE": escape(str(runtime.get("security_unavailable", 0))),

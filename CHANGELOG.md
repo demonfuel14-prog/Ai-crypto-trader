@@ -36,7 +36,7 @@ All meaningful changes and validation results should be recorded here.
 - Atomic writes use a temporary file and replace the prior ledger only after successful serialization. Partial exits are not implemented.
 
 ## 2026-10-28 — Phase 2 market-data resilience
-- Added configurable request pacing, a 15-second in-memory successful-response cache, and bounded exponential backoff for transient transport errors, HTTP 429, and HTTP 5xx.
+- Added configurable request pacing, a 5-second in-memory successful-response cache, and bounded exponential backoff for transient transport errors, HTTP 429, and HTTP 5xx.
 - Ordinary client errors are not retried; failed responses are not cached.
 - Added tests for transient retries, cache reuse, and non-retryable client errors.
 - Remaining: upstream quote timestamp unavailable; local observed time must not be confused with provider freshness.

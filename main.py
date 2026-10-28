@@ -66,9 +66,15 @@ def main() -> int:
                              scan_status="waiting", error=None)
         logging.info("Starting paper-only scan loop every %s seconds. Press Ctrl+C to stop.", settings.poll_seconds)
         while True:
+            cycle_started = time.monotonic()
             result = engine.cycle()
             logging.info("Cycle result: %s", result)
-            time.sleep(settings.poll_seconds)
+            # Keep scan starts roughly poll_seconds apart without overlapping cycles.
+            # If an upstream request takes longer than the interval, begin the next
+            # cycle immediately instead of adding another full interval of delay.
+            remaining = settings.poll_seconds - (time.monotonic() - cycle_started)
+            if remaining > 0:
+                time.sleep(remaining)
     except KeyboardInterrupt:
         logging.info("Shutdown requested; paper state has been persisted.")
         if settings:

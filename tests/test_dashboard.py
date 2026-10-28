@@ -69,8 +69,8 @@ class DashboardTests(unittest.TestCase):
                 },
             }), encoding="utf-8")
             html = render_dashboard(tmp)
-            self.assertIn("Closed trades learned</span><b>7</b>", html)
-            self.assertIn("Active entry score threshold</span><b>65.0</b>", html)
+            self.assertIn("Closed trades learned</span><b data-live="brain-closed">7</b>", html)
+            self.assertIn("Active entry score threshold</span><b data-live="brain-score">65.0</b>", html)
             self.assertIn("need 33 more closed trades", html)
             for placeholder in ("BRAINCLOSED", "BRAINSCORE", "BRAINTUNING", "BRAININSIGHTS"):
                 self.assertNotIn(placeholder, html)

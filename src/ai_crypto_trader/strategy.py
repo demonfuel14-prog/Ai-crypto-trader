@@ -1,5 +1,7 @@
 """Deterministic baseline scoring; not a profitability prediction."""
 from dataclasses import dataclass
+import time
+
 from .market_data import Market
 
 
@@ -11,7 +13,8 @@ class Analysis:
 
 
 def analyze_market(market: Market, min_liquidity: float = 15000,
-                   min_volume: float = 10000, min_score: float = 60) -> Analysis:
+                   min_volume: float = 10000, min_score: float = 60,
+                   min_pair_age_minutes: float = 0, now_ms: int | None = None) -> Analysis:
     score = 0.0
     reasons: list[str] = []
     if market.price_usd > 0:
@@ -41,7 +44,30 @@ def analyze_market(market: Market, min_liquidity: float = 15000,
         reasons.append("buys exceed sells")
     elif total > 0:
         reasons.append("buys do not exceed sells")
+
+    age_valid = True
     if market.pair_created_at_ms is None:
         reasons.append("pair age unavailable")
-    eligible = market.price_usd > 0 and market.liquidity_usd >= min_liquidity and score >= min_score
+        if min_pair_age_minutes > 0:
+            reasons.append("pair rejected because minimum age cannot be verified")
+            age_valid = False
+    else:
+        current_ms = now_ms if now_ms is not None else int(time.time() * 1000)
+        age_ms = current_ms - market.pair_created_at_ms
+        if age_ms < 0:
+            reasons.append("pair creation timestamp is in the future")
+            age_valid = False
+        else:
+            age_minutes = age_ms / 60000
+            reasons.append(f"pair age approximately {age_minutes:.1f} minutes")
+            if age_minutes < min_pair_age_minutes:
+                reasons.append("pair younger than configured minimum age")
+                age_valid = False
+
+    eligible = (
+        market.price_usd > 0
+        and market.liquidity_usd >= min_liquidity
+        and score >= min_score
+        and age_valid
+    )
     return Analysis(score=min(score, 100.0), eligible=eligible, reasons=tuple(reasons))

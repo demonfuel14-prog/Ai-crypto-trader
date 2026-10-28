@@ -6,10 +6,10 @@
 2. Clone the private repository into a folder such as `C:\Users\YOUR_USER\Projects\Ai-crypto-trader`.
 3. Open PowerShell in that folder.
 4. Create the environment: `py -3 -m venv .venv`
-5. Install dependencies: `\.venv\Scripts\python.exe -m pip install -r requirements.txt`
-6. Run offline tests: `\.venv\Scripts\python.exe -m unittest discover -s tests -v`
-7. Run one simulated live-data cycle: `\.venv\Scripts\python.exe main.py --once`
-8. Inspect portfolio state: `\.venv\Scripts\python.exe main.py --show-status`
+5. Install dependencies: `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`
+6. Run offline tests: `.\.venv\Scripts\python.exe -m unittest discover -s tests -v`
+7. Run one simulated live-data cycle: `.\.venv\Scripts\python.exe main.py --once`
+8. Inspect portfolio state: `.\.venv\Scripts\python.exe main.py --show-status`
 
 You may double-click `run_windows.bat` for continuous paper-only operation. Use Ctrl+C in its terminal to stop it. The agent stops when the PC sleeps, shuts down, or loses network access.
 

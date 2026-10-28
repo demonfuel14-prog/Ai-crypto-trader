@@ -1,0 +1,50 @@
+import tempfile
+import unittest
+from ai_crypto_trader.config import Settings
+from ai_crypto_trader.engine import TradingEngine
+from ai_crypto_trader.market_data import Market, MarketDataError
+from ai_crypto_trader.paper_trader import PaperTrader
+
+
+def market(price=10.0, address="mintA"):
+    return Market(address, "pairA", "TEST", "Test", price, 25000, 30000, 30, 10, 123)
+
+
+class FakeClient:
+    def __init__(self, markets=None, error=False):
+        self.markets = markets or []
+        self.error = error
+    def fetch_markets(self):
+        if self.error:
+            raise MarketDataError("simulated upstream outage")
+        return self.markets
+
+
+class EngineTests(unittest.TestCase):
+    def test_cycle_does_not_reenter_token_after_take_profit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            settings = Settings(data_dir=tmp, position_size_usd=25, max_open_positions=3,
+                min_liquidity_usd=15000, min_volume_24h_usd=10000, min_score=60,
+                stop_loss_pct=10, take_profit_pct=20, daily_loss_limit_usd=50,
+                entry_fee_pct=0, exit_fee_pct=0, slippage_pct=0)
+            trader = PaperTrader(tmp, 1000, 0, 0, 0)
+            self.assertTrue(trader.buy(market(price=10), 25))
+            engine = TradingEngine(settings, trader, FakeClient([market(price=12)]))
+            result = engine.cycle()
+            self.assertEqual(result["exits"], 1)
+            self.assertEqual(result["entries"], 0)
+            self.assertEqual(len(trader.positions), 0)
+
+    def test_market_data_failure_preserves_state(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            settings = Settings(data_dir=tmp)
+            trader = PaperTrader(tmp, 1000)
+            engine = TradingEngine(settings, trader, FakeClient(error=True))
+            result = engine.cycle()
+            self.assertIsNotNone(result["error"])
+            self.assertEqual(trader.cash, 1000)
+            self.assertEqual(result["entries"], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

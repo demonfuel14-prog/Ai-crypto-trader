@@ -30,8 +30,8 @@ class RiskManager:
             return RiskDecision(False, "daily realized loss limit reached")
         if market.price_usd <= 0 or market.liquidity_usd < self.min_liquidity_usd:
             return RiskDecision(False, "invalid price or insufficient liquidity")
-        if available_cash < self.position_size_usd:
-            return RiskDecision(False, "insufficient virtual cash")
+        if available_cash <= 0:
+            return RiskDecision(False, "no virtual cash available")
         return RiskDecision(True, "risk checks passed")
 
     def exit_reason(self, entry_price: float, current_price: float) -> str | None:

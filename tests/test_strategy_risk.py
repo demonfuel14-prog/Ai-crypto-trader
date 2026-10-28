@@ -7,7 +7,12 @@ from ai_crypto_trader.risk import RiskManager
 def market(**overrides):
     values = dict(address="mintA", pair_address="pairA", symbol="TEST", name="Test",
                   price_usd=1.0, liquidity_usd=20000, volume_24h_usd=20000,
-                  buys_24h=30, sells_24h=10, pair_created_at_ms=123)
+                  buys_24h=30, sells_24h=10, pair_created_at_ms=123,
+                  volume_5m_usd=1000, volume_1h_usd=8000,
+                  buys_5m=20, sells_5m=8, buys_1h=80, sells_1h=30,
+                  price_change_5m_pct=2, price_change_1h_pct=3,
+                  price_change_6h_pct=8, price_change_24h_pct=12,
+                  market_cap_usd=1000000, fdv_usd=1200000)
     values.update(overrides)
     return Market(**values)
 

@@ -17,25 +17,42 @@ from ai_crypto_trader.dashboard import start_dashboard
 from ai_crypto_trader.engine import TradingEngine, write_runtime_status
 from ai_crypto_trader.envfile import load_local_env
 from ai_crypto_trader.evaluation import run_parameter_robustness, run_walk_forward
-from ai_crypto_trader.paper_trader import PaperTrader
+from ai_crypto_trader.paper_trader import PaperTrader, archive_existing_run_state
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Solana paper-trading research agent (no live trading).")
     parser.add_argument("--once", action="store_true", help="run exactly one market scan and exit")
     parser.add_argument("--show-status", action="store_true", help="print portfolio status and exit")
+    parser.add_argument("--fresh-paper-run", action="store_true", help="archive the previous paper run and initialize a clean account, then exit")
     parser.add_argument("--backtest", metavar="JSONL_PATH", help="replay timestamped market snapshots without network access")
     parser.add_argument("--walk-forward", metavar="JSONL_PATH", help="run chronological out-of-sample validation folds")
     parser.add_argument("--robustness", metavar="JSONL_PATH", help="compare nearby score/liquidity thresholds")
     parser.add_argument("--dashboard", action="store_true", help="serve a read-only local dashboard at http://127.0.0.1:8765")
     parser.add_argument("--dashboard-port", type=int, default=8765, help="local dashboard port (default: 8765)")
     args = parser.parse_args()
+    if args.fresh_paper_run and any((args.once, args.show_status, args.backtest, args.walk_forward, args.robustness, args.dashboard)):
+        parser.error("--fresh-paper-run must be run by itself; start the bot normally afterward")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     server = None
     settings = None
     try:
         load_local_env(ROOT / ".env")
         settings = Settings.from_env()
+        if args.fresh_paper_run:
+            archived = archive_existing_run_state(settings.data_dir)
+            trader = PaperTrader(settings.data_dir, settings.starting_balance,
+                                 settings.entry_fee_pct, settings.exit_fee_pct, settings.slippage_pct)
+            print(json.dumps({
+                "fresh_paper_run_ready": True,
+                "starting_balance_usd": trader.state["starting_balance"],
+                "position_size_usd": settings.position_size_usd,
+                "max_open_positions": settings.max_open_positions,
+                "daily_loss_limit_usd": settings.daily_loss_limit_usd,
+                "archived_previous_run": archived,
+                "next_step": "Run main.py --dashboard to begin a clean paper session."
+            }, indent=2, allow_nan=False))
+            return 0
         if args.backtest:
             report = run_backtest(args.backtest, settings)
             print(json.dumps(report, indent=2, allow_nan=False))

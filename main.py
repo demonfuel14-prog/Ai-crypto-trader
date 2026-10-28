@@ -47,7 +47,7 @@ def main() -> int:
                 "fresh_paper_run_ready": True,
                 "starting_balance_usd": trader.state["starting_balance"],
                 "position_size_usd": settings.position_size_usd,
-                "max_open_positions": settings.max_open_positions,
+                "max_open_positions": ("balance-limited" if settings.max_open_positions == 0 else settings.max_open_positions),
                 "daily_loss_limit_usd": settings.daily_loss_limit_usd,
                 "archived_previous_run": archived,
                 "next_step": "Run main.py --dashboard to begin a clean paper session."

@@ -32,7 +32,7 @@ class Settings:
     poll_seconds: int = 10
     starting_balance: float = 100.0
     position_size_usd: float = 10.0
-    max_open_positions: int = 3
+    max_open_positions: int = 0
     min_liquidity_usd: float = 20000.0
     min_volume_24h_usd: float = 15000.0
     min_pair_age_minutes: float = 60.0
@@ -56,7 +56,7 @@ class Settings:
             poll_seconds=_int("TRADER_POLL_SECONDS", 10),
             starting_balance=_float("TRADER_STARTING_BALANCE", 100.0),
             position_size_usd=_float("TRADER_POSITION_SIZE_USD", 10.0),
-            max_open_positions=_int("TRADER_MAX_OPEN_POSITIONS", 3),
+            max_open_positions=_int("TRADER_MAX_OPEN_POSITIONS", 0),
             min_liquidity_usd=_float("TRADER_MIN_LIQUIDITY_USD", 20000.0),
             min_volume_24h_usd=_float("TRADER_MIN_VOLUME_24H_USD", 15000.0),
             min_pair_age_minutes=_float("TRADER_MIN_PAIR_AGE_MINUTES", 60.0),
@@ -75,8 +75,8 @@ class Settings:
         )
         if settings.poll_seconds < 5:
             raise ValueError("TRADER_POLL_SECONDS must be at least 5 seconds")
-        if settings.max_open_positions < 1:
-            raise ValueError("TRADER_MAX_OPEN_POSITIONS must be at least 1")
+        if settings.max_open_positions < 0:
+            raise ValueError("TRADER_MAX_OPEN_POSITIONS must be 0 (balance-limited) or greater")
         if settings.position_size_usd <= 0 or settings.starting_balance <= 0:
             raise ValueError("starting balance and position size must be positive")
         if settings.stop_loss_pct <= 0 or settings.take_profit_pct <= 0:

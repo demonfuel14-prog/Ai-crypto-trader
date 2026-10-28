@@ -56,6 +56,11 @@ class StrategyRiskTests(unittest.TestCase):
         self.assertFalse(result.allowed)
         self.assertIn("already open", result.reason)
 
+    def test_zero_max_positions_allows_cash_limited_capacity(self):
+        risk = RiskManager(10, 0, 5, 10, 20, 15000)
+        result = risk.can_enter(market(), {}, 10, 0)
+        self.assertTrue(result.allowed)
+
     def test_risk_daily_loss_gate(self):
         risk = RiskManager(25, 3, 50, 10, 20, 15000)
         result = risk.can_enter(market(), {}, 100, -50)

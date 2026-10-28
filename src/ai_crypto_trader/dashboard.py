@@ -271,7 +271,7 @@ footer{display:flex;justify-content:space-between;gap:12px;margin-top:26px;paddi
         "PNLCHART": pnl_chart,
         "RISKSTOP": format(stop_loss_pct, ".1f") + "%",
         "RISKTAKE": format(take_profit_pct, ".1f") + "%",
-        "RISKSIZE": "USD " + format(float(runtime.get("position_size_usd", 10.0) or 10.0), ".2f") + " / " + str(runtime.get("max_open_positions", 3)),
+        "RISKSIZE": "USD " + format(float(runtime.get("position_size_usd", 10.0) or 10.0), ".2f") + " / " + ("Balance-limited" if int(runtime.get("max_open_positions", 0) or 0) == 0 else str(runtime.get("max_open_positions"))),
         "RISKDAILY": "USD " + format(float(runtime.get("daily_loss_limit_usd", 5.0) or 5.0), ".2f"),
         "BRAINCLOSED": brain_closed,
         "BRAINSAMPLES": brain_samples,

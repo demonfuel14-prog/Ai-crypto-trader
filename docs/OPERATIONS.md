@@ -48,7 +48,7 @@ notepad .env
 
 ## Fresh $100 overnight paper run
 
-The defaults are a $100 starting balance, $10 per position, up to three open positions, and a $5 daily realized-loss lockout on new entries. Existing `.env` values and PowerShell environment variables override defaults; verify the effective values printed by the fresh-run command.
+The defaults are a $100 starting balance, $10 per position, no fixed open-position count cap, and a $5 daily realized-loss lockout on new entries. `TRADER_MAX_OPEN_POSITIONS=0` (default) means no fixed count cap; available virtual cash and position size determine capacity. A positive value sets a manual cap. Actual entries remain limited by available virtual cash and estimated costs. Existing `.env` values and PowerShell environment variables override defaults; verify the effective values printed by the fresh-run command.
 
 1. Stop any running bot with Ctrl+C.
 2. Run `.\.venv\Scripts\python.exe main.py --fresh-paper-run`. This archives the prior paper ledger, brain, runtime status, and market snapshots to `data/archives/`, initializes a clean paper ledger, and exits.

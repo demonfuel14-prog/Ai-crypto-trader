@@ -163,7 +163,7 @@ def run_backtest(path: str | Path, settings: Settings | None = None) -> dict:
         ranked.sort(key=lambda item: item[0], reverse=True)
 
         for _score, market in ranked:
-            if len(positions) >= settings.max_open_positions:
+            if settings.max_open_positions > 0 and len(positions) >= settings.max_open_positions:
                 break
             if daily_realized.get(day, 0.0) <= -abs(settings.daily_loss_limit_usd):
                 break

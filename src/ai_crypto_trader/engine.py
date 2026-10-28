@@ -1,4 +1,5 @@
 """Orchestrates discovery, scoring, risk checks, and paper-only trades."""
+from dataclasses import asdict
 from datetime import datetime, timezone
 import json
 import logging
@@ -12,6 +13,28 @@ from .security import RugCheckClient
 from .strategy import analyze_market
 
 log = logging.getLogger(__name__)
+
+
+
+
+def record_market_snapshot(data_dir, observed_at, markets):
+    """Append a bounded, chronological market snapshot for real-data evaluation."""
+    directory = Path(data_dir)
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / "market_snapshots.jsonl"
+    record = {
+        "timestamp": observed_at,
+        "markets": [asdict(market) for market in markets],
+    }
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(record, allow_nan=False, separators=(",", ":")) + "\\n")
+        handle.flush()
+    # Bound disk use: once the file grows beyond 100 MiB, retain the newest 5,000 scans.
+    if path.stat().st_size > 100 * 1024 * 1024:
+        with path.open("r", encoding="utf-8") as handle:
+            lines = handle.readlines()[-5000:]
+        with path.open("w", encoding="utf-8") as handle:
+            handle.writelines(lines)
 
 
 def write_runtime_status(data_dir, **fields):
@@ -74,6 +97,11 @@ class TradingEngine:
                 diagnostics=getattr(self.client, "last_diagnostics", {}))
             return result
 
+        try:
+            record_market_snapshot(self.settings.data_dir, observed_at, markets)
+        except (OSError, TypeError, ValueError) as exc:
+            # Data capture is best-effort and must not halt the paper engine.
+            log.warning("Could not persist market snapshot: %s", exc)
         by_address = {m.address: m for m in markets}
         exits = 0
         exited_this_cycle: set[str] = set()
@@ -150,6 +178,7 @@ class TradingEngine:
                 previous_status = {}
         except (OSError, json.JSONDecodeError):
             pass
+        snapshot_count = int(previous_status.get("market_snapshot_count", 0) or 0) + 1
         equity_history = previous_status.get("equity_history", [])
         if not isinstance(equity_history, list):
             equity_history = []
@@ -161,7 +190,9 @@ class TradingEngine:
             data_freshness=("Locally observed at " + observed_at +
                 "; provider quote timestamps unavailable, so upstream age cannot be verified"),
             unquoted_positions=unquoted_positions, equity_history=equity_history,
-            portfolio=portfolio, security_checks=security_checks,
+            portfolio=portfolio, market_snapshot_count=snapshot_count,
+            market_snapshot_file="market_snapshots.jsonl",
+            security_checks=security_checks,
             security_rejected=security_rejected,
             security_unavailable=security_unavailable,
             diagnostics=getattr(self.client, "last_diagnostics", {}))

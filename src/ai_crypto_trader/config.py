@@ -29,7 +29,7 @@ def _int(name: str, default: int) -> int:
 @dataclass(frozen=True)
 class Settings:
     data_dir: str = "data"
-    poll_seconds: int = 60
+    poll_seconds: int = 10
     starting_balance: float = 1000.0
     position_size_usd: float = 25.0
     max_open_positions: int = 3
@@ -47,13 +47,13 @@ class Settings:
     http_max_retries: int = 2
     http_retry_backoff_seconds: float = 0.5
     http_min_request_interval_seconds: float = 0.25
-    market_cache_ttl_seconds: float = 15.0
+    market_cache_ttl_seconds: float = 5.0
 
     @classmethod
     def from_env(cls) -> "Settings":
         settings = cls(
             data_dir=os.getenv("TRADER_DATA_DIR", "data"),
-            poll_seconds=_int("TRADER_POLL_SECONDS", 60),
+            poll_seconds=_int("TRADER_POLL_SECONDS", 10),
             starting_balance=_float("TRADER_STARTING_BALANCE", 1000.0),
             position_size_usd=_float("TRADER_POSITION_SIZE_USD", 25.0),
             max_open_positions=_int("TRADER_MAX_OPEN_POSITIONS", 3),
@@ -71,7 +71,7 @@ class Settings:
             http_max_retries=_int("TRADER_HTTP_MAX_RETRIES", 2),
             http_retry_backoff_seconds=_float("TRADER_HTTP_RETRY_BACKOFF_SECONDS", 0.5),
             http_min_request_interval_seconds=_float("TRADER_HTTP_MIN_REQUEST_INTERVAL_SECONDS", 0.25),
-            market_cache_ttl_seconds=_float("TRADER_MARKET_CACHE_TTL_SECONDS", 15.0),
+            market_cache_ttl_seconds=_float("TRADER_MARKET_CACHE_TTL_SECONDS", 5.0),
         )
         if settings.poll_seconds < 5:
             raise ValueError("TRADER_POLL_SECONDS must be at least 5 seconds")

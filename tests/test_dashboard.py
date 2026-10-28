@@ -76,6 +76,32 @@ class DashboardTests(unittest.TestCase):
                 self.assertNotIn(placeholder, html)
             self.assertNotIn(r"\\n<div", html)
 
+    def test_dashboard_shows_total_pnl_chart_and_visible_stop_take_profit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "paper_state.json").write_text(json.dumps({
+                "starting_balance": 1000, "cash": 975,
+                "positions": {"mintA": {"address": "mintA", "symbol": "TEST",
+                    "entry_price": 2.0, "quantity": 12, "last_price": 2.1,
+                    "cost_basis": 25}},
+                "trades": [],
+            }), encoding="utf-8")
+            Path(tmp, "runtime_status.json").write_text(json.dumps({
+                "process_status": "running", "stop_loss_pct": 10, "take_profit_pct": 20,
+                "daily_loss_limit_usd": 50, "position_size_usd": 25, "max_open_positions": 3,
+                "equity_history": [{"equity": 1000}, {"equity": 980}, {"equity": 1005}],
+            }), encoding="utf-8")
+            html = render_dashboard(tmp)
+            self.assertIn("Total P&amp;L", html)
+            self.assertIn("Total portfolio P&amp;L", html)
+            self.assertIn('data-live="pnl-chart"', html)
+            self.assertIn("Stop loss", html)
+            self.assertIn("Take profit", html)
+            self.assertIn("$1.80000000", html)
+            self.assertIn("$2.40000000", html)
+            self.assertIn("setInterval(refreshLiveData,5000)", html)
+            self.assertNotIn('http-equiv="refresh"', html)
+            self.assertIn("Daily loss limit", html)
+
     def test_dashboard_rejects_non_localhost_binding(self):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaisesRegex(ValueError, "localhost"):

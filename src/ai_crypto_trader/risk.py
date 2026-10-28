@@ -38,8 +38,9 @@ class RiskManager:
         if entry_price <= 0 or current_price <= 0:
             return "invalid price; close defensively"
         change_pct = (current_price / entry_price - 1) * 100
-        if change_pct <= -self.stop_loss_pct:
+        # Tolerance avoids missing exact thresholds due to binary float rounding.
+        if change_pct <= -self.stop_loss_pct + 1e-9:
             return "stop loss"
-        if change_pct >= self.take_profit_pct:
+        if change_pct >= self.take_profit_pct - 1e-9:
             return "take profit"
         return None

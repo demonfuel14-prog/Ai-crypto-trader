@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import tempfile
 
+from .adaptive_brain import AdaptiveBrain
 from .market_data import DexScreenerClient, MarketDataError
 from .risk import RiskManager
 from .security import RugCheckClient
@@ -75,6 +76,7 @@ class TradingEngine:
             cache_ttl_seconds=settings.market_cache_ttl_seconds,
         )
         self.security = RugCheckClient() if isinstance(self.client, DexScreenerClient) else None
+        self.brain = AdaptiveBrain(settings.data_dir, settings.min_score)
         self.risk = RiskManager(settings.position_size_usd, settings.max_open_positions,
             settings.daily_loss_limit_usd, settings.stop_loss_pct,
             settings.take_profit_pct, settings.min_liquidity_usd)
@@ -116,6 +118,10 @@ class TradingEngine:
             self.trader.mark(market)
             reason = self.risk.exit_reason(float(position["entry_price"]), market.price_usd)
             if reason and self.trader.sell(address, market.price_usd, reason):
+                try:
+                    self.brain.record_exit(address, self.trader.state["trades"][-1]["realized_pnl"], position.get("cost_basis", 0), reason)
+                except (OSError, ValueError, TypeError, KeyError) as exc:
+                    log.warning("Could not update adaptive brain for closed trade: %s", exc)
                 exits += 1
                 exited_this_cycle.add(address)
                 log.info("PAPER SELL %s: %s", position.get("symbol", address), reason)
@@ -129,7 +135,7 @@ class TradingEngine:
                 continue
             analysis = analyze_market(
                 market, self.settings.min_liquidity_usd, self.settings.min_volume_24h_usd,
-                self.settings.min_score, self.settings.min_pair_age_minutes,
+                self.brain.active_min_score, self.settings.min_pair_age_minutes,
             )
             if analysis.eligible:
                 ranked.append((analysis.score, market, analysis.reasons))
@@ -161,9 +167,14 @@ class TradingEngine:
                 log.info("RugCheck passed %s normalized_risk=%s lp_locked_pct=%s",
                          market.symbol, report.score_normalised, report.lp_locked_pct)
             if self.trader.buy(market, min(self.settings.position_size_usd, self.trader.cash)):
+                try:
+                    self.brain.record_entry(market, score, reasons)
+                except (OSError, ValueError, TypeError, KeyError) as exc:
+                    log.warning("Could not record adaptive brain entry memory: %s", exc)
                 entries += 1
                 log.info("PAPER BUY %s score=%.1f reasons=%s", market.symbol, score, "; ".join(reasons))
         portfolio = self.trader.summary()
+        brain_report = self.brain.report()
         result = {"markets": len(markets), "entries": entries, "exits": exits,
                   "error": None, "portfolio": portfolio,
                   "unquoted_positions": unquoted_positions,
@@ -195,5 +206,7 @@ class TradingEngine:
             security_checks=security_checks,
             security_rejected=security_rejected,
             security_unavailable=security_unavailable,
+            adaptive_brain=brain_report,
+            adaptive_brain_file="adaptive_brain.json",
             diagnostics=getattr(self.client, "last_diagnostics", {}))
         return result

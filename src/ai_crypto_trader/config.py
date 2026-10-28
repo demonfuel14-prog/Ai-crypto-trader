@@ -1,5 +1,5 @@
 """Configuration with safe defaults and environment overrides."""
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 import math
 import os
 
@@ -89,10 +89,4 @@ class Settings:
             raise ValueError("TRADER_HTTP_MAX_RETRIES must be at most 5")
         if settings.slippage_pct >= 100:
             raise ValueError("TRADER_SLIPPAGE_PCT must be less than 100")
-        if settings.max_open_positions == 0:
-            # Zero means no fixed count cap: cash and per-position sizing determine capacity.
-            # The dashboard can still show the balance-based capacity estimate.
-            settings = replace(
-                settings, max_open_positions=max(1, int(settings.starting_balance // settings.position_size_usd))
-            )
         return settings

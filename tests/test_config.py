@@ -9,9 +9,10 @@ class SettingsTests(unittest.TestCase):
     def test_default_market_data_resilience_settings(self):
         with patch.dict(os.environ, {}, clear=True):
             settings = Settings.from_env()
+        self.assertEqual(settings.poll_seconds, 10)
         self.assertEqual(settings.http_max_retries, 2)
         self.assertEqual(settings.http_min_request_interval_seconds, 0.25)
-        self.assertEqual(settings.market_cache_ttl_seconds, 15.0)
+        self.assertEqual(settings.market_cache_ttl_seconds, 5.0)
 
     def test_non_finite_numeric_setting_is_rejected(self):
         with patch.dict(os.environ, {"TRADER_POSITION_SIZE_USD": "nan"}):

@@ -19,6 +19,18 @@ def _write_snapshots(path, snapshots):
                     "liquidity_usd": m.liquidity_usd, "volume_24h_usd": m.volume_24h_usd,
                     "buys_24h": m.buys_24h, "sells_24h": m.sells_24h,
                     "pair_created_at_ms": m.pair_created_at_ms,
+                    "volume_5m_usd": m.volume_5m_usd,
+                    "volume_1h_usd": m.volume_1h_usd,
+                    "buys_5m": m.buys_5m,
+                    "sells_5m": m.sells_5m,
+                    "buys_1h": m.buys_1h,
+                    "sells_1h": m.sells_1h,
+                    "price_change_5m_pct": m.price_change_5m_pct,
+                    "price_change_1h_pct": m.price_change_1h_pct,
+                    "price_change_6h_pct": m.price_change_6h_pct,
+                    "price_change_24h_pct": m.price_change_24h_pct,
+                    "market_cap_usd": m.market_cap_usd,
+                    "fdv_usd": m.fdv_usd,
                 } for m in markets],
             }
             handle.write(json.dumps(record, allow_nan=False) + "\n")

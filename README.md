@@ -16,7 +16,7 @@ py -3 -m venv .venv
 .\.venv\Scripts\python.exe main.py --show-status
 ```
 
-Run continuously with `\.venv\Scripts\python.exe main.py`, or double-click `run_windows.bat`. Stop with Ctrl+C. The process runs only while your PC and terminal process are on.
+Run continuously with `.\.venv\Scripts\python.exe main.py`, or double-click `run_windows.bat`. Stop with Ctrl+C. The process runs only while your PC and terminal process are on.
 
 ## Local dashboard
 

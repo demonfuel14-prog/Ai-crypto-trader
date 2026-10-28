@@ -30,7 +30,7 @@ class AdaptiveBrain:
     VERSION = 1
     MIN_CLOSED_FOR_TUNING = 40
     MIN_HOLDOUT_PER_CANDIDATE = 8
-    SCORE_CANDIDATES = (60.0, 65.0, 70.0, 75.0)
+    SCORE_CANDIDATES = (50.0, 55.0, 60.0, 65.0, 70.0, 75.0)
 
     def __init__(self, data_dir, initial_min_score=65.0):
         self.path = Path(data_dir) / "adaptive_brain.json"
@@ -48,6 +48,21 @@ class AdaptiveBrain:
             self.state.setdefault("events", [])
             self.state.setdefault("active_min_score", float(initial_min_score))
             self.state.setdefault("last_analysis", {})
+            # If this is an old, unqualified brain with too little evidence to have
+            # tuned safely, follow the current configured baseline instead of
+            # silently keeping a stale hard-coded threshold from an earlier version.
+            prior_analysis = self.state.get("last_analysis", {})
+            feature_closes = sum(
+                1 for trade in self.state.get("closed_trades", [])
+                if isinstance(trade, dict)
+                and not trade.get("entry_memory_missing", False)
+                and _number(trade.get("entry_score")) > 0
+            )
+            if (not self.state.get("events") and not prior_analysis.get("last_change")
+                    and feature_closes < self.MIN_CLOSED_FOR_TUNING
+                    and self.active_min_score != float(initial_min_score)):
+                self.state["active_min_score"] = float(initial_min_score)
+                self._save()
         else:
             self.state = {
                 "version": self.VERSION,

@@ -35,6 +35,31 @@ class PaperTraderTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 PaperTrader(tmp)
 
+    def test_non_finite_cash_fails_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "paper_state.json").write_text(
+                '{"starting_balance": 1000, "cash": NaN, "positions": {}, "trades": []}',
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "cash"):
+                PaperTrader(tmp)
+
+    def test_accounting_mismatch_fails_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "paper_state.json").write_text(
+                '{"starting_balance": 1000, "cash": 900, "positions": {}, "trades": []}',
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "accounting invariant"):
+                PaperTrader(tmp)
+
+    def test_non_finite_order_amount_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            trader = PaperTrader(tmp, 1000, slippage_pct=0)
+            self.assertFalse(trader.buy(market(), float("nan")))
+            self.assertEqual(trader.cash, 1000)
+            self.assertEqual(len(trader.positions), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

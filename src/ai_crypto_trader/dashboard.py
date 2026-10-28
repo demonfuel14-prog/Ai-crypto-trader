@@ -1,4 +1,4 @@
-"""Read-only localhost dashboard for the paper-trading agent."""
+"""Polished, read-only localhost dashboard for the Solana paper-trading agent."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from html import escape
 import json
@@ -8,12 +8,14 @@ import threading
 
 log = logging.getLogger(__name__)
 
+
 def _read(path):
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
         return value if isinstance(value, dict) else {}
     except (OSError, json.JSONDecodeError):
         return {}
+
 
 def render_dashboard(data_dir):
     directory = Path(data_dir)
@@ -22,7 +24,10 @@ def render_dashboard(data_dir):
     cash = float(state.get("cash", 0) or 0)
     positions = state.get("positions", {})
     trades = state.get("trades", [])
-    realized = sum(float(t.get("realized_pnl", 0) or 0) for t in trades if isinstance(t, dict) and t.get("side") == "sell")
+    realized = sum(
+        float(t.get("realized_pnl", 0) or 0)
+        for t in trades if isinstance(t, dict) and t.get("side") == "sell"
+    )
     rows, market_value, unrealized = [], 0.0, 0.0
     if isinstance(positions, dict):
         for address, p in positions.items():
@@ -35,76 +40,156 @@ def render_dashboard(data_dir):
             pnl = value - float(p.get("cost_basis", 0) or 0)
             market_value += value
             unrealized += pnl
-            rows.append("<tr><td>{}</td><td>{}</td><td>USD {:,.8f}</td><td>USD {:,.2f}</td><td>USD {:,.2f}</td></tr>".format(
-                escape(str(p.get("symbol", address))), escape(str(address)), entry, value, pnl))
+            pnl_class = "positive" if pnl >= 0 else "negative"
+            rows.append(
+                "<tr><td><span class='coin'>{}</span><span class='sub mono'>{}</span></td>"
+                "<td class='mono'>${:,.8f}</td><td>${:,.2f}</td>"
+                "<td class='{}'>{:+,.2f}</td></tr>".format(
+                    escape(str(p.get("symbol", address))), escape(str(address)),
+                    entry, value, pnl_class, pnl
+                )
+            )
     trade_rows = []
-    for trade in reversed(trades[-10:] if isinstance(trades, list) else []):
+    for trade in reversed(trades[-12:] if isinstance(trades, list) else []):
         if not isinstance(trade, dict):
             continue
-        side = escape(str(trade.get("side", "unknown")).upper())
+        side_raw = str(trade.get("side", "unknown")).upper()
+        side = escape(side_raw)
+        side_class = "buy" if side_raw == "BUY" else "sell"
         symbol = escape(str(trade.get("symbol", "unknown")))
         stamp = escape(str(trade.get("timestamp", "unknown")))
         reason = escape(str(trade.get("reason", "—")))
         pnl = float(trade.get("realized_pnl", 0) or 0)
         fee = float(trade.get("fee_usd", 0) or 0)
-        trade_rows.append("<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>USD {:,.2f}</td><td>USD {:,.2f}</td></tr>".format(
-            stamp, side, symbol, reason, pnl, fee))
+        pnl_class = "positive" if pnl >= 0 else "negative"
+        trade_rows.append(
+            "<tr><td class='sub'>{}</td><td><span class='tag {}'>{}</span></td>"
+            "<td class='coin'>{}</td><td class='sub reason'>{}</td>"
+            "<td class='{}'>{:+,.2f}</td><td class='sub'>${:,.2f}</td></tr>".format(
+                stamp, side_class, side, symbol, reason, pnl_class, pnl, fee
+            )
+        )
     error = runtime.get("error")
-    error_html = ('<p class="error"><b>Latest error:</b> {}</p>'.format(escape(str(error))) if error else '<p class="good">No error reported by the latest cycle.</p>')
-    status = escape(str(runtime.get("process_status", "Not started")))
+    error_html = (
+        '<div class="notice error"><span class="dot"></span><div><b>Latest cycle reported an error</b>'
+        '<p>{}</p></div></div>'.format(escape(str(error)))
+        if error else
+        '<div class="notice ok"><span class="dot"></span><div><b>System healthy</b>'
+        '<p>No error reported by the latest cycle.</p></div></div>'
+    )
+    status_raw = str(runtime.get("process_status", "Not started"))
+    status = escape(status_raw)
+    status_class = "live" if status_raw.lower() == "running" else "idle"
     updated = escape(str(runtime.get("updated_at", "No status yet")))
     scan = escape(str(runtime.get("scan_status", "Not run yet")))
     freshness = escape(str(runtime.get("data_freshness", "Unknown")))
     metrics = {k: escape(str(runtime.get(k, "—"))) for k in ("markets", "entries", "exits")}
     diagnostics = escape(json.dumps(runtime.get("diagnostics", {}), sort_keys=True))
     equity = cash + market_value
+    equity_change = equity - float(state.get("starting_balance", 1000) or 1000)
+    equity_class = "positive" if equity_change >= 0 else "negative"
     body = """<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="5">
-<title>AI Crypto Trader — Paper Dashboard</title><style>
-:root{color-scheme:dark}body{font:16px system-ui,sans-serif;background:#0b1020;color:#e8eefc;margin:0;padding:24px}
-main{max-width:1100px;margin:auto}h1{margin-bottom:4px}.muted{color:#9eaccb}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
-.card{background:#151e33;border:1px solid #2b3855;border-radius:12px;padding:16px}.value{font-size:1.5rem;font-weight:700;margin-top:6px}
-.good{color:#83e0b1}.error{color:#ff9b9b;background:#351c2a;padding:12px;border-radius:8px}
-table{width:100%;border-collapse:collapse;background:#151e33}th,td{text-align:left;padding:12px;border-bottom:1px solid #2b3855;overflow-wrap:anywhere}
-th{color:#9eaccb}.pill{display:inline-block;border:1px solid #3d527a;border-radius:99px;padding:4px 9px;color:#a9c8ff}
-section{margin-top:24px}footer{margin-top:28px;color:#9eaccb;font-size:.9rem}
-</style></head><body><main><h1>AI Crypto Trader</h1>
-<p class="muted">Local monitoring · read-only · simulated portfolio · refreshes every 5 seconds</p>
-<p><span class="pill">PAPER MODE — NO LIVE TRADES</span></p>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="refresh" content="5">
+<meta name="theme-color" content="#080d18">
+<title>Orbit | Solana Paper Trader</title>
+<style>
+:root{color-scheme:dark;--bg:#080d18;--panel:#101827;--panel2:#131f31;--line:#243249;--muted:#8393ad;--text:#edf4ff;--blue:#64a9ff;--cyan:#61e4db;--green:#53dfaa;--red:#ff7f96}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 65% -20%,#172d4b 0,transparent 42%),var(--bg);color:var(--text);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:inherit;text-decoration:none}button{font:inherit} .shell{min-height:100vh;display:grid;grid-template-columns:224px minmax(0,1fr)}
+aside{border-right:1px solid var(--line);background:rgba(8,13,24,.78);padding:26px 16px;display:flex;flex-direction:column;gap:28px}
+.brand{display:flex;align-items:center;gap:11px;padding:0 9px}.logo{height:38px;width:38px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(145deg,#6de8df,#4e8fff);color:#081321;font-weight:900;font-size:20px;box-shadow:0 0 28px #54b9f433}
+.brand strong{display:block;letter-spacing:.14em;font-size:13px}.brand small{color:var(--muted);font-size:10px;letter-spacing:.12em}
+.navlabel{font-size:10px;letter-spacing:.16em;color:#63748e;padding:0 12px;margin-bottom:8px}
+nav{display:grid;gap:5px}.navitem{display:flex;align-items:center;gap:11px;padding:11px 12px;border-radius:9px;color:#91a1ba;font-weight:550}
+.navitem.active{background:linear-gradient(90deg,#1c3554,#15253a);color:#eaf5ff;border:1px solid #2a4667}.navicon{width:20px;text-align:center;color:var(--cyan);font-size:16px}
+.asidebottom{margin-top:auto;border:1px solid var(--line);border-radius:12px;padding:14px;background:#0e1726}.asidebottom b{font-size:12px}.asidebottom p{color:var(--muted);font-size:11px;margin:6px 0 0}
+main{min-width:0;padding:30px clamp(18px,3.5vw,48px) 36px;max-width:1600px;width:100%;margin:0 auto}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:18px;margin-bottom:28px}.eyebrow{font-size:10px;color:var(--cyan);letter-spacing:.19em;font-weight:750;text-transform:uppercase}
+h1{font-size:clamp(25px,3vw,34px);line-height:1.2;letter-spacing:-.045em;margin:7px 0 5px}.subtitle{color:var(--muted);margin:0}
+.topright{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.status{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:#111b2b;padding:9px 12px;border-radius:9px;font-size:12px;color:#c3d0e3}
+.pulse{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 12px #53dfaa88}.idle .pulse{background:#8794a8;box-shadow:none}
+.mode{border:1px solid #28615e;background:#102a2b;color:#8bf0d7;padding:9px 12px;border-radius:9px;font-size:11px;letter-spacing:.08em;font-weight:800}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}.card{background:linear-gradient(145deg,rgba(19,31,49,.97),rgba(13,22,36,.97));border:1px solid var(--line);border-radius:13px;padding:18px;min-width:0;box-shadow:0 8px 24px #00000012}
+.metrichead{display:flex;align-items:center;justify-content:space-between;color:#a0afc5;font-size:12px;gap:8px}.metricicon{width:29px;height:29px;border-radius:9px;background:#1a2b42;color:var(--blue);display:grid;place-items:center;font-size:15px}
+.value{font-size:clamp(22px,2.2vw,29px);font-weight:750;letter-spacing:-.04em;margin:14px 0 5px;white-space:nowrap}.hint{font-size:11px;color:var(--muted)}.positive{color:var(--green)!important}.negative{color:var(--red)!important}
+.sectionhead{display:flex;justify-content:space-between;align-items:end;gap:12px;margin:28px 0 13px}.sectionhead h2{font-size:16px;letter-spacing:-.02em;margin:0 0 3px}.sectionhead p{font-size:12px;color:var(--muted);margin:0}.count{font-size:11px;border:1px solid var(--line);padding:5px 9px;border-radius:7px;color:#b3c4dc}
+.panel{border:1px solid var(--line);border-radius:13px;overflow:hidden;background:#0f1827} .tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:620px}th{text-align:left;color:#7f91ac;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;background:#111d2d;padding:13px 16px;white-space:nowrap}
+td{padding:14px 16px;border-top:1px solid #202d40;color:#dce6f6;font-size:12px;vertical-align:middle}tbody tr:hover{background:#172338}
+.coin{font-weight:750;color:#eef5ff;display:block}.sub{display:block;font-size:10px;color:#788aa5;overflow-wrap:anywhere}.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}.tag{display:inline-flex;border-radius:6px;padding:4px 7px;font-size:10px;font-weight:800;letter-spacing:.05em}.buy{background:#123b34;color:#73e7bb}.sell{background:#3b202c;color:#ff9aae}
+.notice{display:flex;gap:11px;align-items:flex-start;border-radius:10px;padding:13px 15px;margin-top:17px;border:1px solid #23433f;background:#0f2526}.notice .dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--green);margin-top:6px}.notice b{font-size:12px}.notice p{color:#9eb4c4;font-size:11px;margin:2px 0 0;overflow-wrap:anywhere}.notice.error{border-color:#5a2b3a;background:#2a1823}.notice.error .dot{background:var(--red)}
+.healthgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.healthitem{padding:14px 16px;background:#101a29;border:1px solid var(--line);border-radius:10px;min-width:0}.healthitem span{display:block;color:var(--muted);font-size:11px;margin-bottom:5px}.healthitem b{font-size:12px;overflow-wrap:anywhere}
+footer{display:flex;justify-content:space-between;gap:12px;margin-top:26px;padding-top:16px;border-top:1px solid var(--line);font-size:10px;color:#71829b;flex-wrap:wrap}
+@media(max-width:1100px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.healthgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.shell{grid-template-columns:190px minmax(0,1fr)}}
+@media(max-width:700px){.shell{display:block}aside{display:none}main{padding:22px 14px}.topbar{align-items:flex-start;flex-direction:column}.topright{width:100%}.grid{gap:9px}.card{padding:13px}.value{font-size:22px}.healthgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.sectionhead{margin-top:23px}}
+@media(max-width:390px){.grid{grid-template-columns:1fr 1fr}.metrichead{font-size:10px}.value{font-size:19px}}
+</style></head><body>
+<div class="shell"><aside>
+<div class="brand"><div class="logo">◈</div><div><strong>ORBIT</strong><small>SOLANA RESEARCH</small></div></div>
+<div><div class="navlabel">WORKSPACE</div><nav>
+<a class="navitem active" href="#overview"><span class="navicon">▦</span>Overview</a>
+<a class="navitem" href="#positions"><span class="navicon">◉</span>Open positions</a>
+<a class="navitem" href="#activity"><span class="navicon">↗</span>Trade activity</a>
+<a class="navitem" href="#health"><span class="navicon">⌁</span>System health</a>
+</nav></div>
+<div class="asidebottom"><b>Paper environment</b><p>Virtual funds only. This dashboard is read-only and cannot send transactions to Solana.</p></div>
+</aside><main id="overview">
+<header class="topbar"><div><div class="eyebrow">Trading intelligence / Local instance</div><h1>Paper trading overview</h1><p class="subtitle">A live view of your simulated Solana strategy.</p></div>
+<div class="topright"><div class="status STATUSCLASS"><span class="pulse"></span><span>STATUS</span></div><div class="mode">SIMULATION MODE</div></div></header>
 <div class="grid">
-<div class="card">Process status<div class="value">STATUS</div></div>
-<div class="card">Virtual cash<div class="value">CASHVAL</div></div>
-<div class="card">Estimated equity<div class="value">EQUITYVAL</div></div>
-<div class="card">Realized P&amp;L<div class="value">REALIZEDVAL</div></div>
-<div class="card">Unrealized P&amp;L estimate<div class="value">UNREALIZEDVAL</div></div>
-<div class="card">Open positions<div class="value">COUNT</div></div></div>
-<section><h2>Runtime health</h2><div class="card"><p><b>Last status update:</b> UPDATED</p>
-<p><b>Latest scan:</b> SCAN</p><p><b>Markets received:</b> MARKETS · <b>Entries:</b> ENTRIES · <b>Exits:</b> EXITS</p>
-<p><b>Data freshness:</b> FRESHNESS</p><p><b>Validation diagnostics:</b> DIAGNOSTICS</p>ERROR</div></section>
-<section><h2>Open paper positions</h2><table><thead><tr><th>Symbol</th><th>Token address</th><th>Entry price</th><th>Market value estimate</th><th>Unrealized P&amp;L estimate</th></tr></thead>
-<tbody>ROWS</tbody></table></section>
-<section><h2>Recent paper activity</h2><table><thead><tr><th>Timestamp</th><th>Side</th><th>Symbol</th><th>Reason</th><th>Realized P&amp;L</th><th>Fee estimate</th></tr></thead><tbody>RECENT_ACTIVITY</tbody></table></section>
-<footer>Quotes are provider snapshots, not guaranteed real-time data. This dashboard cannot place orders, change risk limits, or enable live trading. Stop the agent in its terminal with Ctrl+C.</footer>
-</main></body></html>"""
+<div class="card"><div class="metrichead">Portfolio equity <span class="metricicon">◈</span></div><div class="value">EQUITYVAL</div><div class="hint EQUITYCLASS">EQUITYCHANGE vs starting balance</div></div>
+<div class="card"><div class="metrichead">Available cash <span class="metricicon">▤</span></div><div class="value">CASHVAL</div><div class="hint">Virtual buying power</div></div>
+<div class="card"><div class="metrichead">Realized P&amp;L <span class="metricicon">↗</span></div><div class="value REALIZEDCLASS">REALIZEDVAL</div><div class="hint">Closed paper positions</div></div>
+<div class="card"><div class="metrichead">Unrealized P&amp;L <span class="metricicon">⌁</span></div><div class="value UNREALIZEDCLASS">UNREALIZEDVAL</div><div class="hint">Estimate on open positions</div></div>
+</div>
+<div class="sectionhead" id="positions"><div><h2>Open positions</h2><p>Current simulated holdings and estimated value.</p></div><span class="count">COUNT OPEN</span></div>
+<div class="panel tablewrap"><table><thead><tr><th>Asset / mint</th><th>Entry price</th><th>Market value</th><th>Unrealized P&amp;L</th></tr></thead><tbody>ROWS</tbody></table></div>
+<div class="sectionhead" id="activity"><div><h2>Recent activity</h2><p>Latest paper orders recorded by the strategy.</p></div><span class="count">LAST 12 EVENTS</span></div>
+<div class="panel tablewrap"><table><thead><tr><th>Timestamp</th><th>Side</th><th>Asset</th><th>Reason</th><th>Realized P&amp;L</th><th>Fee est.</th></tr></thead><tbody>RECENT_ACTIVITY</tbody></table></div>
+<div class="sectionhead" id="health"><div><h2>Runtime health</h2><p>Agent state and latest scan telemetry.</p></div><span class="count">REFRESHES EVERY 5 SEC</span></div>
+<div class="healthgrid">
+<div class="healthitem"><span>Last status update</span><b>UPDATED</b></div>
+<div class="healthitem"><span>Latest scan</span><b>SCAN</b></div>
+<div class="healthitem"><span>Markets received</span><b>MARKETS</b></div>
+<div class="healthitem"><span>Data freshness</span><b>FRESHNESS</b></div>
+<div class="healthitem"><span>Entries this cycle</span><b>ENTRIES</b></div>
+<div class="healthitem"><span>Exits this cycle</span><b>EXITS</b></div>
+<div class="healthitem" style="grid-column:span 2"><span>Validation diagnostics</span><b>DIAGNOSTICS</b></div>
+</div>
+ERROR
+<footer><span>ORBIT · Solana paper-trading research terminal</span><span>Quotes are provider snapshots, not guaranteed real-time data. No live trading.</span></footer>
+</main></div></body></html>"""
     replacements = {
-        "STATUS": status, "CASHVAL": "USD " + format(cash, ",.2f"),
-        "EQUITYVAL": "USD " + format(equity, ",.2f"), "REALIZEDVAL": "USD " + format(realized, ",.2f"),
-        "UNREALIZEDVAL": "USD " + format(unrealized, ",.2f"), "COUNT": str(len(rows)),
+        "STATUS": status,
+        "STATUSCLASS": status_class,
+        "CASHVAL": "USD " + format(cash, ",.2f"),
+        "EQUITYVAL": "USD " + format(equity, ",.2f"),
+        "EQUITYCLASS": equity_class,
+        "EQUITYCHANGE": ("+" if equity_change >= 0 else "") + "USD " + format(equity_change, ",.2f"),
+        "REALIZEDVAL": ("+" if realized >= 0 else "") + "USD " + format(realized, ",.2f"),
+        "REALIZEDCLASS": "positive" if realized >= 0 else "negative",
+        "UNREALIZEDVAL": ("+" if unrealized >= 0 else "") + "USD " + format(unrealized, ",.2f"),
+        "UNREALIZEDCLASS": "positive" if unrealized >= 0 else "negative",
+        "COUNT": str(len(rows)),
         "UPDATED": updated, "SCAN": scan, "MARKETS": metrics["markets"],
-        "ENTRIES": metrics["entries"], "EXITS": metrics["exits"], "FRESHNESS": freshness,
-        "DIAGNOSTICS": diagnostics, "ERROR": error_html, "ROWS": "".join(rows) or '<tr><td colspan="5" class="muted">No open positions.</td></tr>',
-        "RECENT_ACTIVITY": "".join(trade_rows) or '<tr><td colspan="6" class="muted">No paper trades recorded.</td></tr>',
+        "ENTRIES": metrics["entries"], "EXITS": metrics["exits"],
+        "FRESHNESS": freshness, "DIAGNOSTICS": diagnostics,
+        "ERROR": error_html,
+        "ROWS": "".join(rows) or '<tr><td colspan="4" class="sub" style="padding:22px">No open positions yet.</td></tr>',
+        "RECENT_ACTIVITY": "".join(trade_rows) or '<tr><td colspan="6" class="sub" style="padding:22px">No paper activity recorded yet.</td></tr>',
     }
     for key, value in replacements.items():
         body = body.replace(key, value)
     return body
 
+
 def start_dashboard(data_dir, host="127.0.0.1", port=8765):
-    """Start a read-only localhost HTTP dashboard in a daemon thread."""
+    """Start a read-only dashboard on localhost only."""
     if host not in ("127.0.0.1", "localhost", "::1"):
         raise ValueError("Dashboard binds to localhost only for safety")
     directory = Path(data_dir)
+
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             if self.path not in ("/", "/index.html"):
@@ -117,8 +202,10 @@ def start_dashboard(data_dir, host="127.0.0.1", port=8765):
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self.wfile.write(body)
+
         def log_message(self, fmt, *args):
             log.info("Dashboard: " + fmt, *args)
+
     server = ThreadingHTTPServer((host, port), Handler)
     threading.Thread(target=server.serve_forever, name="paper-dashboard", daemon=True).start()
     return server

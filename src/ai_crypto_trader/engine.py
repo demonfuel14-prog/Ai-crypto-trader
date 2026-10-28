@@ -57,7 +57,11 @@ class TradingEngine:
     def cycle(self) -> dict:
         observed_at = datetime.now(timezone.utc).isoformat()
         try:
-            markets = self.client.fetch_markets()
+            held_addresses = list(self.trader.positions)
+            if isinstance(self.client, DexScreenerClient):
+                markets = self.client.fetch_markets(extra_addresses=held_addresses)
+            else:
+                markets = self.client.fetch_markets()
         except MarketDataError as exc:
             log.error("Market scan failed; preserving state and waiting for next cycle: %s", exc)
             result = {"markets": 0, "entries": 0, "exits": 0, "error": str(exc)}
@@ -71,9 +75,13 @@ class TradingEngine:
         by_address = {m.address: m for m in markets}
         exits = 0
         exited_this_cycle: set[str] = set()
+        unquoted_positions = []
         for address, position in list(self.trader.positions.items()):
             market = by_address.get(address)
             if not market:
+                # Keep the last known mark, but expose missing quotes prominently.
+                # Never pretend a stale mark is a current price or force-sell blindly.
+                unquoted_positions.append(str(position.get("symbol", address)))
                 continue
             self.trader.mark(market)
             reason = self.risk.exit_reason(float(position["entry_price"]), market.price_usd)
@@ -101,12 +109,29 @@ class TradingEngine:
             if decision.allowed and self.trader.buy(market, min(self.settings.position_size_usd, self.trader.cash)):
                 entries += 1
                 log.info("PAPER BUY %s score=%.1f reasons=%s", market.symbol, score, "; ".join(reasons))
+        portfolio = self.trader.summary()
         result = {"markets": len(markets), "entries": entries, "exits": exits,
-                  "error": None, "portfolio": self.trader.summary()}
+                  "error": None, "portfolio": portfolio,
+                  "unquoted_positions": unquoted_positions}
+        status_path = Path(self.settings.data_dir) / "runtime_status.json"
+        previous_status = {}
+        try:
+            previous_status = json.loads(status_path.read_text(encoding="utf-8"))
+            if not isinstance(previous_status, dict):
+                previous_status = {}
+        except (OSError, json.JSONDecodeError):
+            pass
+        equity_history = previous_status.get("equity_history", [])
+        if not isinstance(equity_history, list):
+            equity_history = []
+        equity_history.append({"timestamp": observed_at, "equity": portfolio["equity_estimate"]})
+        equity_history = equity_history[-500:]
         write_runtime_status(self.settings.data_dir, process_status="running",
             scan_status="successful", markets=len(markets), entries=entries, exits=exits,
             error=None, last_scan_at=observed_at,
             data_freshness=("Locally observed at " + observed_at +
                 "; provider quote timestamps unavailable, so upstream age cannot be verified"),
+            unquoted_positions=unquoted_positions, equity_history=equity_history,
+            portfolio=portfolio,
             diagnostics=getattr(self.client, "last_diagnostics", {}))
         return result

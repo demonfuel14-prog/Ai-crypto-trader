@@ -59,16 +59,17 @@ class AdaptiveBrainTests(unittest.TestCase):
             for i in range(48):
                 score_group = i % 4
                 market = sample_market(f"mint{i}")
-                score = 65 if score_group == 0 else 70 if score_group == 1 else 75
-                pnl = 1.0 if score_group >= 2 else -1.0
+                score = 65 if score_group == 0 else 70 if score_group in (1, 2) else 75
+                pnl = -1.0 if score_group in (0, 3) else 1.0
                 brain.record_entry(market, score, ["synthetic test"])
                 brain.record_exit(f"mint{i}", pnl, 25, "test close")
             report = brain.report()
             self.assertEqual(report["learning_sample_trades"], 48)
-            self.assertEqual(report["active_min_score"], 75.0)
-            self.assertIn("updated after chronological holdout", report["tuning_status"])
+            self.assertEqual(report["active_min_score"], 70.0)
+            self.assertEqual(brain.state["events"][0]["from"], 65.0)
+            self.assertEqual(brain.state["events"][0]["to"], 70.0)
             reloaded = AdaptiveBrain(tmp, 65)
-            self.assertEqual(reloaded.active_min_score, 75.0)
+            self.assertEqual(reloaded.active_min_score, 70.0)
 
 
 if __name__ == "__main__":

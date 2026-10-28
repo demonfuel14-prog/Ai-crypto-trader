@@ -2,7 +2,7 @@
 
 Last updated: 2026-10-28
 Project: demonfuel14-prog/Ai-crypto-trader
-Status: Phase 1 foundation implemented; Phase 2 request resilience and optional pair-age screening implemented; paper-ledger integrity checks added; basic chronological JSONL backtesting implemented. GitHub Actions run 40629085285 passed 30 tests on Python 3.11 and 3.12. Windows smoke test still required.
+Status: Phase 1 foundation implemented; Phase 2 request resilience and optional pair-age screening implemented; paper-ledger integrity checks added; basic chronological JSONL backtesting implemented. GitHub Actions run 40629250950 passed 31 tests on Python 3.11 and 3.12. Windows smoke test still required.
 
 ## Mission
 Build a clean, modular Solana token research and autonomous paper-trading agent inspired by the autonomous operating loop in the user's video. It should discover markets, validate data, score opportunities, apply risk controls, simulate entries/exits, persist state, and produce auditable logs. It runs on the user's Windows PC while it is on; always-on hosting is not a requirement.
@@ -116,8 +116,8 @@ Build a clean, modular Solana token research and autonomous paper-trading agent 
 - Date:
 - Current phase: Phase 2 market-data quality, Phase 3 simulation hardening, and Phase 4 replay evaluation are in progress.
 - Files changed: `market_data.py`, `config.py`, `engine.py`, `strategy.py`, `paper_trader.py`, `tests/test_market_data.py`, `tests/test_strategy_risk.py`, `tests/test_paper_trader.py`, `tests/test_config.py`, `.env.example`, `README.md`, `docs/OPERATIONS.md`.
-- Tests run and exact results: GitHub Actions run 40629085285 passed on Python 3.11 and 3.12, 30 tests per version. The CLI integration commit also passed in run 40629097905. Coverage includes transient retry, cache reuse, non-retryable HTTP 400, pair-age filtering, future timestamps, invalid ledger state, accounting mismatch, and non-finite order/config values. Earlier intermediate commits had a syntax error in engine wiring; it was fixed and CI is green.
+- Tests run and exact results: GitHub Actions run 40629250950 passed on Python 3.11 and 3.12, 31 tests per version, including execution of the bundled example replay. The CLI integration commit also passed in run 40629097905. Coverage includes transient retry, cache reuse, non-retryable HTTP 400, pair-age filtering, future timestamps, invalid ledger state, accounting mismatch, and non-finite order/config values. Earlier intermediate commits had a syntax error in engine wiring; it was fixed and CI is green.
 - Manual checks still needed: one-cycle Windows smoke test; real endpoint behavior from user's network.
 - Known bugs/risks: source freshness is not yet surfaced to the engine; minimum pair age is disabled by default; heuristic strategy remains unproven; partial exits are not implemented.
 - Next 3 actions: improve replay robustness and add walk-forward validation; add explicit source-data freshness diagnostics and malformed-field tests; continue ledger reconciliation and interrupted-write recovery tests.
-- Last commit: updated automatically in the latest milestone notes.
+- Last verified code/test milestone: 40629250950 (31 tests passing on Python 3.11 and 3.12); documentation changes follow on main.

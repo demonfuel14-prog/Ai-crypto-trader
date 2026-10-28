@@ -2,6 +2,14 @@
 
 All meaningful changes and validation results should be recorded here.
 
+## 2026-10-28 — Phase 3 paper-ledger hardening
+- Added strict persisted-state validation for expected schemas, finite numbers, positive prices/quantities, non-negative costs, and matching position keys.
+- Added a ledger invariant: cash plus open-position cost basis must equal starting balance plus realized PnL within rounding tolerance.
+- Rejects NaN/Infinity order values and impossible slippage settings; JSON persistence disallows non-standard NaN/Infinity values.
+- Added regression tests for corrupt cash, mismatched accounting, non-finite orders, and configuration bounds.
+- Validation: GitHub Actions run 40628868784 passed on Python 3.11 and 3.12, 26 tests on each version.
+- Remaining: partial exits are not implemented; add only with explicit cost-basis allocation tests.
+
 ## 2026-10-28 — Phase 2 market-data resilience
 - Added configurable request pacing (default 250 ms between network requests), 15-second in-memory successful-response cache, and bounded exponential retry backoff for transient transport errors, HTTP 429, and HTTP 5xx responses.
 - Ordinary client errors (for example HTTP 400) are not retried; failed responses are not cached.

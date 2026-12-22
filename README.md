@@ -76,3 +76,26 @@ The project adopts practices used in systematic trading research: explicit fees 
 ## Important limitations
 
 The API does not expose quote timestamps through this adapter, so upstream freshness cannot be proven. The default entry gates are now broader but still bounded (at least 15 minutes of verifiable pair age, $10k liquidity, $5k 24h volume, and score 55). Discovery merges latest profiles, latest/top boosts, community takeovers, and rotating DexScreener search queries, then fetches markets in batches of up to 30 mints. The scanner panel shows up to 50 ranked candidates and explains which pass the strategy gate. Re-entry is blocked for 30 minutes after an exit to reduce rapid stop-loss churn. Held token mints are included in each market request so position monitoring is not limited to current discovery results; if a held token has no usable quote, the dashboard warns and the last mark remains stale rather than fabricating a price. The agent currently uses deterministic heuristics, not a trained AI model. RugCheck provides an additional risk summary, but the report can be stale or incomplete and is not a guarantee; holder concentration, mint/freeze authority, LP lock status and other risks are only screened when the upstream report exposes them. This is not a complete on-chain audit. Strategy scores are heuristics. Simulated fills cannot reproduce on-chain execution, MEV, failed transactions, or all pool-level slippage. Live trading is out of scope unless explicitly requested and separately reviewed.
+
+
+## Pump.fun six-hour research radar
+
+A separate **read-only** scanner tracks Pump.fun coins that are approaching or have crossed $100K market cap. It combines PumpData's live 6-hour net-flow feed with the live screener, then records every observation for later outcome analysis. It does not connect a wallet, sign transactions, or place trades.
+
+Run one scan:
+```powershell
+py -3 pumpfun_radar.py --once
+```
+
+Run a six-hour monitoring session (keep the terminal and PC awake):
+```powershell
+py -3 pumpfun_radar.py --hours 6
+```
+
+The default poll interval is 60 seconds. Results are saved locally to `data/pumpfun_radar/`:
+- `scan_history.csv`: one row per coin per observation, suitable for sorting and spreadsheet analysis.
+- `snapshots.jsonl`: timestamped raw feed snapshots and ranked explanations.
+- `coin_summary.json`: first-seen time, highest observed market cap, whether $100K was crossed during the session, and best research score.
+- `coin_checks/`: deeper PumpData coin-check responses for a small number of top watch candidates.
+
+The scanner uses public endpoints by default and limits deeper checks to six per hour. An optional PumpData key can be set as `PUMPDATA_API_KEY` in the environment to increase access. The research score is an explainable sorting heuristic, **not** a probability forecast or a buy signal. A brief $100K print is recorded separately from sustained liquidity or follow-through. Most launches fail; paper-only observation and later validation are required.

@@ -372,7 +372,7 @@ class Radar:
 
         candidates = sorted(
             (item for item in prepared
-             if item["score"] >= 60 and item.get("target_stage") in {"EARLY", "NEAR_100K", "HIT_100K"}),
+             if item["score"] >= 50 and item.get("target_stage") in {"EARLY", "NEAR_100K", "HIT_100K"}),
             key=lambda item: (item["score"], as_float(item.get("net_sol_6h_or_12h") or item.get("net_sol")) or 0),
             reverse=True,
         )
